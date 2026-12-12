@@ -9,3 +9,4 @@ deploy.done
 
 util/taito_emu
 util/vasmz80_oldstyle
+util/cfg/
