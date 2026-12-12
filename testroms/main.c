@@ -27,7 +27,12 @@ void wait_dma()
 }
 
 
+// F2 vblank is level 5, SCI vblank is level 4
+#if VBLANK_IRQ4
+void level4_handler()
+#else
 void level5_handler()
+#endif
 {
     vblank_count++;
 #if HAS_TC0360PRI
@@ -61,6 +66,12 @@ void illegal_instruction_handler()
 
 int main(int argc, char *argv[])
 {
+#if HAS_SUB_CPU
+    // Let the sub CPU run so it can clear the road RAM, only it has access
+    // 0x1f is what the game uses, only the purpose of bit 0 is known
+    *CPUA_CTRL = 0x001f;
+#endif
+
     enable_interrupts();
 
     on_layer(FG0);

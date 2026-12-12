@@ -29,6 +29,45 @@ static inline int width()
 static inline int width() { return 64; }
 #endif
 
+#if GAME_SCI
+// The SCI tile rom (C09-05) has no ascii font. It does have 8x8 letters, but
+// only the ones the game needed. 1, 2, 5 and 8 use similar looking letters.
+// Anything else that is missing is drawn as a solid tile.
+#define TILE_MISSING 0x417
+
+static uint16_t bg_tile(char ch)
+{
+    static const uint16_t letters[26] =
+    {
+        0x1a49, 0x1a4c, 0x1a55, 0x1a47, 0x1a48, 0x1a4e, 0x1a50, 0x1a53, 0x1a3b, // A-I
+        0x1a77, 0x1a74, 0x1a4f, 0x1a4a, 0x1a3c, 0x1a4d, 0x1a57, TILE_MISSING,   // J-Q
+        0x1a3f, 0x1a3d, 0x1a3e, 0x1a40, 0x1a54, 0x1a58, TILE_MISSING, 0x1a56,   // R-Y
+        0x1a51,                                                                 // Z
+    };
+
+    if (ch >= 'a' && ch <= 'z') ch -= 'a' - 'A';
+    if (ch >= 'A' && ch <= 'Z') return letters[ch - 'A'];
+
+    switch(ch)
+    {
+        case ' ': return 0;
+        case '0': return 0x1a9d;
+        case '1': return letters['I' - 'A'];
+        case '2': return letters['Z' - 'A'];
+        case '5': return letters['S' - 'A'];
+        case '6': return 0x1a9c;
+        case '8': return letters['B' - 'A'];
+        case '-': return 0x1a75;
+        case '.': return 0x1a52;
+        case ',': return 0x1a4b;
+        case '\'': return 0x1a76;
+        default: return TILE_MISSING;
+    }
+}
+#else
+static inline uint16_t bg_tile(char ch) { return ch; }
+#endif
+
 void on_layer(Layer layer)
 {
     cur_layer = layer;
@@ -68,12 +107,12 @@ static void print_string(const char *str)
             {
                 case BG0:
                     SCN->bg0[ofs].attr_color = attr_color;
-                    SCN->bg0[ofs].code = *str;
+                    SCN->bg0[ofs].code = bg_tile(*str);
                     break;
 
                 case BG1:
                     SCN->bg1[ofs].attr_color = attr_color;
-                    SCN->bg1[ofs].code = *str;
+                    SCN->bg1[ofs].code = bg_tile(*str);
                     break;
 
 #if HAS_TC0480SCP
@@ -285,7 +324,12 @@ void reset_screen_config()
     }
     else
     {
+#if GAME_SCI
+        // The game uses multiples of 8, there is no extra offset like on F2
+        base_x = 8;
+#else
         base_x = 9;
+#endif
         base_y = 0;
         system_flags = 0;
     }
@@ -314,7 +358,9 @@ void reset_screen()
     memset(TC0100SCN, 0, sizeof(TC0100SCN_Layout));
 #endif
 
+#if !GAME_SCI
     *(uint16_t *)0x300006 = 2;
+#endif
 
     reset_screen_config();
 
@@ -332,7 +378,15 @@ void reset_screen()
     {
         fg0_row(1,1,1,1,1,1,1,1);
     }
+
+#if HAS_TC0200OBJ
     memset(TC0200OBJ, 0, 0x10000);
+#endif
+
+#if GAME_SCI
+    memset((void *)SPRITE_RAM, 0, SPRITE_RAM_SIZE);
+    *SPRITE_FRAME = 0;
+#endif
 
     set_default_palette();
 

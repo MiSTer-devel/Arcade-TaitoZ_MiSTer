@@ -10,6 +10,16 @@
 #include "../obj_test.h"
 #include "../color.h"
 
+#if GAME_SCI
+#define PEN_BG0 PAL_TEXT_WHITE
+#define PEN_BG0_ROWSCROLL PAL_TEXT_YELLOW
+#define PEN_BG1 PAL_TEXT_GREEN
+#else
+#define PEN_BG0 1
+#define PEN_BG0_ROWSCROLL 8
+#define PEN_BG1 2
+#endif
+
 static uint16_t frame_count = 0;
 
 static void init()
@@ -21,25 +31,25 @@ static void init()
     // Max extent corner boundaries
     on_layer(BG0); pen_color(0);
     sym_at(1, 1, SYM_BOX);
-    sym_at(1, 28, SYM_BOX);
+    sym_at(1, SCREEN_ROWS, SYM_BOX);
     sym_at(40, 1, SYM_BOX);
-    sym_at(40, 28, SYM_BOX);
+    sym_at(40, SCREEN_ROWS, SYM_BOX);
 
     // Should not be visible
     pen_color(1);
     sym_at(0, 1, SYM_SQUARE);
     sym_at(1, 0, SYM_SQUARE);
-    sym_at(0, 28, SYM_SQUARE);
-    sym_at(1, 29, SYM_SQUARE);
+    sym_at(0, SCREEN_ROWS, SYM_SQUARE);
+    sym_at(1, SCREEN_ROWS + 1, SYM_SQUARE);
     sym_at(40, 0, SYM_SQUARE);
     sym_at(41, 1, SYM_SQUARE);
-    sym_at(40, 29, SYM_SQUARE);
-    sym_at(41, 28, SYM_SQUARE);
+    sym_at(40, SCREEN_ROWS + 1, SYM_SQUARE);
+    sym_at(41, SCREEN_ROWS, SYM_SQUARE);
 
-    pen_color(1);
+    pen_color(PEN_BG0);
     print_at(4, 5, "LAYER BG0");
     on_layer(BG1);
-    pen_color(2);
+    pen_color(PEN_BG1);
     print_at(4, 6, "LAYER BG1");
     on_layer(FG0);
     pen_color(3);
@@ -52,16 +62,26 @@ static void init()
     sym_at(8,13,1);
 
     on_layer(BG0);
-    pen_color(8);
-    sym_at(8, 14, 0x12);
-    sym_at(8, 15, 0x12);
-    sym_at(8, 16, 0x12);
+    pen_color(PEN_BG0_ROWSCROLL);
+    sym_at(8, 14, SYM_BAR);
+    sym_at(8, 15, SYM_BAR);
+    sym_at(8, 16, SYM_BAR);
     //print_at(8, 14, "ROW\nSCROLL\nBG0");
+#if GAME_SCI
+    // No 'X' in the tile rom
+    print_at(8, 18, "-16 ROW\n-8 SCROLL\n 0 BG0\n 8 STILL");
+#else
     print_at(8, 18, "-16 ROW\n-8 SCROLL\n 0 BG0\n 8 FIXED");
+#endif
 
     on_layer(BG1);
-    pen_color(2);
+    pen_color(PEN_BG1);
+#if GAME_SCI
+    // Not enough digits in the tile rom, columns 19 to 28 are A to J
+    print_at(19, 14, " COLSCROLL\n\nABCDEFGHIJ\n\n\nROWCOL\nSCROLL");
+#else
     print_at(19, 14, " COLSCROLL\n1222222222\n9012345678\n\n\nROWCOL\nSCROLL");
+#endif
 
     on_layer(ROZ);
     pen_color(0);
@@ -84,6 +104,7 @@ static void init()
         TC0100SCN->bg1_rowscroll[20 * 8 + y] = y;
     }
 
+#if HAS_TC0200OBJ
     TC0200OBJ_Inst *obj_ptr = TC0200OBJ;
     TC0200OBJ_Inst work;
     TC0200OBJ_Inst *o = &work;
@@ -101,6 +122,7 @@ static void init()
     opt.color = 24;
     obj_grid(4, 0, &opt, &obj_ptr);
     obj_grid(0, 4, &opt, &obj_ptr);
+#endif
 
  }
 
@@ -118,6 +140,7 @@ static void update()
         prev_dsw = dsw;
     }
    
+#if HAS_TC0200OBJ
     TC0200OBJ_Inst *obj_ptr = TC0200OBJ;
     TC0200OBJ_Inst work;
     TC0200OBJ_Inst *o = &work;
@@ -136,6 +159,7 @@ static void update()
         obj_cmd(o, cmd_base); obj_commit_reset(o, &obj_ptr);
         obj_master_xy(o, 100, 20); obj_commit_reset(o, &obj_ptr);
     }
+#endif
 
     for( int y = 0; y < 24; y++ )
     {

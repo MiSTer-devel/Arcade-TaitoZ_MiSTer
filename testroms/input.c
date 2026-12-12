@@ -37,6 +37,22 @@ void input_update()
     
     s_dsw = ( TE7750->p1 & 0x00ff ) | ( TE7750->p2 << 8 );
 
+#elif GAME_SCI
+    const uint8_t in0 = TC0220IOC->p1;
+    const uint8_t in1 = TC0220IOC->p2;
+    const int16_t steer = (int16_t)(((*STEER_HIGH & 0xff) << 8) | (*STEER_LOW & 0xff));
+
+    s_cur = 0xffff;
+    if (!(in1 & 0x08)) s_cur &= ~START; // Start
+    if (!(in1 & 0x20)) s_cur &= ~BTN1;  // Accelerator
+    if (!(in0 & 0x20)) s_cur &= ~BTN2;  // Brake
+    if (!(in1 & 0x01)) s_cur &= ~BTN3;  // Nitro
+    if (!(in0 & 0x02)) s_cur &= ~UP;    // Gun
+    if (!(in1 & 0x04)) s_cur &= ~DOWN;  // Handle center
+    if (steer < -0x30) s_cur &= ~LEFT;
+    if (steer > 0x30)  s_cur &= ~RIGHT;
+
+    s_dsw = ( TC0220IOC->sw_a & 0x00ff ) | ( TC0220IOC->sw_b << 8 );
 #else
     s_cur = TC0220IOC->p1;
 

@@ -15,6 +15,13 @@ void set_palettes(uint16_t pal_index, uint16_t pal_count, uint16_t *colors)
     *TC0110PCR_WHAT = 0;
 #endif
 
+#if HAS_PALETTE_RAM
+    for( uint16_t i = 0; i < count; i++ )
+    {
+        PALETTE_RAM[offset + i] = colors[i];
+    }
+#endif
+
 #if HAS_TC0260DAR
     for( uint16_t i = 0; i < count; i++ )
     {
@@ -139,6 +146,19 @@ void set_default_palette()
             set_gradient2(base + 32 + x, 0, 0, 0, 0, 0, 0);
             set_gradient3(base + 24 + x, r, g, b, 16, 16, 16, r, g, b);
         }
+
+#if GAME_SCI
+        const uint16_t text_colors[3] =
+        {
+            RGB_ENCODE(255, 255, 255), RGB_ENCODE(64, 255, 64), RGB_ENCODE(255, 255, 0)
+        };
+
+        for( int x = 0; x < 3; x++ )
+        {
+            uint16_t colors[16] = { 0, RGB_ENCODE(0, 0, 96), text_colors[x] };
+            set_palettes(base + PAL_TEXT_WHITE + x, 1, colors);
+        }
+#endif
     }
 }
 

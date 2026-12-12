@@ -1,14 +1,14 @@
 CC = m68k-elf-gcc
 OBJCOPY = m68k-elf-objcopy
 OBJDUMP = m68k-elf-objdump
-MAME = ../util/taito_mame
-PYTHON = uv run
+MAME = ../util/taito_emu
+PYTHON = uv run --no-project
 SPLIT_ROM = $(PYTHON) ../util/split_rom.py
 VASM = ../util/vasmz80_oldstyle
 MISTER_HOSTNAME=mister-dev
 
 
-TARGET = finalb_test
+TARGET = sci_test
 
 SRCS =  init.c main.c util.c page.c
 SRCS += interrupts_default.c comms.c tilemap.c input.c color.c printf/printf.c
@@ -30,6 +30,15 @@ SRCS += pages/obj_latching.c
 SRCS += pages/obj_test3.c
 SRCS += pages/obj_position.c
 SRCS += pages/obj_spooky.c
+
+# These need a TC0200OBJ, which is only on F2 boards
+TC0200OBJ_SRCS =  obj_test.c pages/finalb_obj.c pages/obj_cmd_test.c pages/obj_test1.c
+TC0200OBJ_SRCS += pages/obj_test2.c pages/obj_latching.c pages/obj_test3.c
+TC0200OBJ_SRCS += pages/obj_position.c pages/obj_spooky.c
+
+ifeq ($(TARGET),sci_test)
+SRCS := $(filter-out $(TC0200OBJ_SRCS), $(SRCS))
+endif
 
 CHR = font.chr 
 ASM = savestate.s
@@ -54,7 +63,18 @@ LIBS = -lgcc
 LDFLAGS = -march=68000 -static -nostdlib -g
 
 
-ifeq ($(TARGET),finalb_test)
+ifeq ($(TARGET),sci_test)
+GAME = sci
+CPU_ROM_LOW   = c09-37.43
+CPU_ROM_HIGH  = c09-38.40
+AUDIO_CPU_ROM = c09-34.31
+CPU_ROM_SIZE  = 0x20000
+SUB_ROM_LOW   = c09-33.6
+SUB_ROM_HIGH  = c09-32.5
+SUB_ROM_SIZE  = 0x10000
+SUB_ASM       = sub_sci.s
+DEFINES += -DGAME_SCI=1
+else ifeq ($(TARGET),finalb_test)
 GAME = finalb
 CPU_ROM_LOW   = b82-09.ic23
 CPU_ROM_HIGH  = b82-17.ic11
@@ -94,7 +114,7 @@ error
 endif
 
 GAME_DIR = $(BUILD_DIR)/$(GAME)
-BUILT_BINS = $(addprefix $(GAME_DIR)/, $(CPU_ROM_LOW) $(CPU_ROM_HIGH) $(AUDIO_CPU_ROM))
+BUILT_BINS = $(addprefix $(GAME_DIR)/, $(CPU_ROM_LOW) $(CPU_ROM_HIGH) $(AUDIO_CPU_ROM) $(SUB_ROM_LOW) $(SUB_ROM_HIGH))
 
 ROMPATH = ../$(BUILD_DIR);../$(ROM_DIR)
 
@@ -108,6 +128,18 @@ $(GAME_DIR)/$(CPU_ROM_HIGH): $(BUILD_DIR)/cpu.bin | $(GAME_DIR)
 
 $(GAME_DIR)/$(CPU_ROM_LOW): $(BUILD_DIR)/cpu.bin | $(GAME_DIR)
 	$(SPLIT_ROM) $@ $< 2 0 $(CPU_ROM_SIZE)
+
+ifneq ($(SUB_ASM),)
+$(BUILD_DIR)/sub.bin: $(SUB_ASM) $(GLOBAL_DEPS) | $(BUILD_DIRS)
+	$(CC) -march=68000 -nostdlib -Wl,-Ttext=0,--build-id=none -Wl,-e,start -o $(BUILD_DIR)/sub.elf $<
+	$(OBJCOPY) -O binary -j .text $(BUILD_DIR)/sub.elf $@
+
+$(GAME_DIR)/$(SUB_ROM_HIGH): $(BUILD_DIR)/sub.bin | $(GAME_DIR)
+	$(SPLIT_ROM) $@ $< 2 1 $(SUB_ROM_SIZE)
+
+$(GAME_DIR)/$(SUB_ROM_LOW): $(BUILD_DIR)/sub.bin | $(GAME_DIR)
+	$(SPLIT_ROM) $@ $< 2 0 $(SUB_ROM_SIZE)
+endif
 
 $(GAME_DIR)/$(AUDIO_CPU_ROM): artemio/sound.asm | $(GAME_DIR)
 	$(VASM) -Fbin -nosym -chklabels -o $@ $<

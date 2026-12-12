@@ -14,12 +14,21 @@ typedef enum
 } Layer;
 
 
-#if GAME_DRIFTOUT
+#if GAME_SCI
+// Solid tiles from the SCI tile rom (C09-05), pens 1, 2 and 2
+#define SYM_BOX 0x9a5
+#define SYM_SQUARE 0x2323
+#define SYM_BAR 0x2323
+#elif GAME_DRIFTOUT
 #define SYM_BOX 0x20
 #define SYM_SQUARE 0x20
 #else
 #define SYM_BOX 0x1
 #define SYM_SQUARE 0x1b
+#endif
+
+#if !defined(SYM_BAR)
+#define SYM_BAR 0x12
 #endif
 
 

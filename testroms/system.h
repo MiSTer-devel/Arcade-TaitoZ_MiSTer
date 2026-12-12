@@ -13,6 +13,7 @@
 #define HAS_TC0110PCR 1
 #define HAS_TC0220IOC 1
 #define HAS_TC0100SCN 1
+#define HAS_TC0200OBJ 1
 
 static volatile uint16_t *TC0110PCR_ADDR = (volatile uint16_t *)0x200000;
 static volatile uint16_t *TC0110PCR_DATA = (volatile uint16_t *)0x200002;
@@ -33,6 +34,7 @@ static volatile uint8_t *SYT_DATA = (volatile uint8_t *)0x320002;
 #define HAS_TC0260DAR 1
 #define HAS_TC0220IOC 1
 #define HAS_TC0100SCN 1
+#define HAS_TC0200OBJ 1
 
 static volatile uint16_t *TC0260DAR = (volatile uint16_t *)0x300000;
 
@@ -52,6 +54,7 @@ static volatile uint8_t *SYT_DATA = (volatile uint8_t *)0x320002;
 #define HAS_TC0360PRI 1
 #define HAS_TC0220IOC 1
 #define HAS_TC0100SCN 1
+#define HAS_TC0200OBJ 1
 
 static volatile uint16_t *TC0260DAR = (volatile uint16_t *)0x700000;
 
@@ -73,6 +76,7 @@ static volatile uint8_t *SYT_DATA = (volatile uint8_t *)0x200002;
 #define HAS_TC0430GRW 1
 #define HAS_TC0220IOC 1
 #define HAS_TC0100SCN 1
+#define HAS_TC0200OBJ 1
 
 static volatile uint16_t *TC0260DAR = (volatile uint16_t *)0x700000;
 
@@ -96,6 +100,7 @@ static volatile uint8_t *SYT_DATA = (volatile uint8_t *)0x200002;
 #define HAS_TC0360PRI 1
 #define HAS_TC0480SCP 1
 #define HAS_TE7750 1
+#define HAS_TC0200OBJ 1
 
 static volatile uint16_t *TC0260DAR = (volatile uint16_t *)0x600000;
 
@@ -113,10 +118,46 @@ static TC0200OBJ_Inst *TC0200OBJ = (TC0200OBJ_Inst *)0x200000;
 static volatile uint8_t *SYT_ADDR = (volatile uint8_t *)0xa00000;
 static volatile uint8_t *SYT_DATA = (volatile uint8_t *)0xa00002;
 
+#elif GAME_SCI
+
+// Special Criminal Investigation (Taito Z)
+#define HAS_PALETTE_RAM 1
+#define HAS_TC0220IOC 1
+#define HAS_TC0100SCN 1
+#define HAS_SUB_CPU 1
+#define VBLANK_IRQ4 1
+
+// Screen is 320x240, F2 games are 320x224
+#define SCREEN_ROWS 30
+
+// xBBBBBGGGGGRRRRR, 4096 entries, directly mapped
+static volatile uint16_t *PALETTE_RAM = (volatile uint16_t *)0x800000;
+
+static TC0100SCN_Layout *TC0100SCN = (TC0100SCN_Layout *)0xa00000;
+static TC0100SCN_Control *TC0100SCN_Ctrl = (TC0100SCN_Control *)0xa20000;
+
+static TC0220IOC_Control *TC0220IOC = (TC0220IOC_Control *)0x200000;
+static volatile uint16_t *STEER_LOW = (volatile uint16_t *)0x200018;
+static volatile uint16_t *STEER_HIGH = (volatile uint16_t *)0x20001a;
+
+// bit 0: release sub CPU from reset, bits 6 & 7: lamp and vibration outputs
+static volatile uint16_t *CPUA_CTRL = (volatile uint16_t *)0x400000;
+
+static volatile uint16_t *SPRITE_RAM = (volatile uint16_t *)0xc00000;
+static volatile uint16_t *SPRITE_FRAME = (volatile uint16_t *)0xc08000;
+#define SPRITE_RAM_SIZE 0x4000
+
+static volatile uint8_t *SYT_ADDR = (volatile uint8_t *)0x420001;
+static volatile uint8_t *SYT_DATA = (volatile uint8_t *)0x420003;
+
 #else
 
 #error "No GAME_* defined"
 
+#endif
+
+#if !defined(SCREEN_ROWS)
+#define SCREEN_ROWS 28
 #endif
 
 extern volatile uint32_t vblank_count;

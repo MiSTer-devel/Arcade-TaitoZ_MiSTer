@@ -23,7 +23,9 @@ void update_access_timing()
 #else
     volatile uint16_t *scn_addr = &TC0100SCN->bg0[0].code;
 #endif    
+#if HAS_TC0200OBJ
     volatile uint16_t *obj_addr = &TC0200OBJ[64].pos0;
+#endif
 
 #if HAS_TC0260DAR
     volatile uint8_t *dar_addr = (uint8_t *)&TC0260DAR[128];
@@ -50,12 +52,14 @@ void update_access_timing()
     }
     vb = vblank_count;
 
+#if HAS_TC0200OBJ
     while( vb == vblank_count )
     {
         *obj_addr = 0x0000;
         obj_write++;
     }
     vb = vblank_count;
+#endif
 
 #if HAS_TC0260DAR
     while( vb == vblank_count )
