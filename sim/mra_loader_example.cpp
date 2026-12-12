@@ -51,7 +51,7 @@ bool loadGameFromMRA(const std::string &mraPath, const std::string &romPath)
     }
 
     // The actual integration would parse the romData according to
-    // the format expected by F2.sv and load it into the simulator's
+    // the format expected by TaitoZ.sv and load it into the simulator's
     // memory subsystems
 
     return true;

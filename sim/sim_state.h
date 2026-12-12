@@ -4,13 +4,13 @@
 #include <string>
 
 // Forward declarations
-class F2;
+class TaitoZ;
 class SimDDR;
 
 class SimState
 {
   public:
-    SimState(F2 *top, SimDDR *memory, int offset, int size);
+    SimState(TaitoZ *top, SimDDR *memory, int offset, int size);
 
     // Set the current game name for directory organization
     void set_game_name(const char *game_name);
@@ -22,7 +22,7 @@ class SimState
     bool restore_state(const char *filename);
 
     // Get list of all available state files in game-specific directory
-    std::vector<std::string> get_f2state_files();
+    std::vector<std::string> get_state_files();
 
     // Get the full path for a state file
     std::string get_state_path(const char *filename);
@@ -30,14 +30,14 @@ class SimState
     // Create state directory if it doesn't exist
     void ensure_state_directory();
 
-    // Generate next available state filename (000.f2state, 001.f2state, etc.)
+    // Generate next available state filename (000.ss, 001.ss, etc.)
     std::string generate_next_state_name();
 
     // Tick the simulation for the given number of cycles
     void tick(int count);
 
   private:
-    F2 *m_top;
+    TaitoZ *m_top;
     SimDDR *m_memory;
     int m_offset;
     int m_size;

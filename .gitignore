@@ -7,3 +7,4 @@ db/
 incremental_db/
 deploy.done
 
+util/taito_emu

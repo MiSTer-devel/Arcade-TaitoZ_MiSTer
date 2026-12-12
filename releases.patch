@@ -126,7 +126,7 @@ diff -ruN -x *.rbf -x .DS_Store releases_clean/_alternatives/_Cameltry/Cameltry 
 -	<setname>cameltryau</setname>
 -	<year>1989</year>
 -	<manufacturer>Taito America Corporation</manufacturer>
--	<rbf>TaitoF2</rbf>
+-	<rbf>TaitoZ</rbf>
 -	<parent>cameltry</parent>
 -	<rotation>horizontal</rotation>
 -	<mameversion>277</mameversion>
@@ -176,7 +176,7 @@ diff -ruN -x *.rbf -x .DS_Store releases_clean/_alternatives/_Cameltry/Cameltry 
 -	<setname>cameltrya</setname>
 -	<year>1989</year>
 -	<manufacturer>Taito America Corporation</manufacturer>
--	<rbf>TaitoF2</rbf>
+-	<rbf>TaitoZ</rbf>
 -	<parent>cameltry</parent>
 -	<rotation>horizontal</rotation>
 -	<mameversion>277</mameversion>
@@ -264,7 +264,7 @@ diff -ruN -x *.rbf -x .DS_Store releases_clean/_alternatives/_Drift Out/Drive Ou
 -	<setname>driveout</setname>
 -	<year>1991</year>
 -	<manufacturer>bootleg (Electronic Devices)</manufacturer>
--	<rbf>TaitoF2</rbf>
+-	<rbf>TaitoZ</rbf>
 -	<parent>driftout</parent>
 -	<rotation>vertical (ccw)</rotation>
 -	<mameversion>277</mameversion>
@@ -317,7 +317,7 @@ diff -ruN -x *.rbf -x .DS_Store releases_clean/_alternatives/_Football Champ/Foo
 -	<setname>footchmpbl</setname>
 -	<year>1992</year>
 -	<manufacturer>bootleg</manufacturer>
--	<rbf>TaitoF2</rbf>
+-	<rbf>TaitoZ</rbf>
 -	<parent>footchmp</parent>
 -	<rotation>horizontal</rotation>
 -	<mameversion>277</mameversion>

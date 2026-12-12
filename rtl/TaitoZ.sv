@@ -1,6 +1,6 @@
 import system_consts::*;
 
-module F2(
+module TaitoZ(
     input             clk,
     input             reset,
 

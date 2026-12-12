@@ -6,8 +6,8 @@
 #include "sim_command.h"
 #include "sim_hierarchy.h"
 #include "games.h"
-#include "F2.h"
-#include "F2___024root.h"
+#include "TaitoZ.h"
+#include "TaitoZ___024root.h"
 #include "imgui_wrap.h"
 #include "tc0200obj.h"
 #include "file_search.h"
@@ -71,7 +71,7 @@ int main(int argc, char **argv)
     // Only initialize UI if not in headless mode
     if (!command_queue.is_headless())
     {
-        ui_init("F2 Simulator");
+        ui_init("TaitoZ Simulator");
         ui_set_command_queue(&command_queue);
     }
 

@@ -85,12 +85,12 @@ wire [15:0] sdr_rom_data;
 
 
 
-ddr_if ddr_host(), ddr_romload(), ddr_x(), ddr_romload_adaptor(), ddr_romload_loader(), ddr_f2();
+ddr_if ddr_host(), ddr_romload(), ddr_x(), ddr_romload_adaptor(), ddr_romload_loader(), ddr_taitoz();
 
 ddr_mux ddr_mux(
     .clk(clk),
     .x(ddr_host),
-    .a(ddr_f2),
+    .a(ddr_taitoz),
     .b(ddr_romload)
 );
 
@@ -166,8 +166,8 @@ rom_loader rom_loader(
 );
 
 
-// Instantiate the F2 module
-F2 f2_inst(
+// Instantiate the TaitoZ module
+TaitoZ taitoz_inst(
     .clk(clk),
     .reset(reset | rom_load_busy),
     .game(board_cfg.game),
@@ -216,7 +216,7 @@ F2 f2_inst(
     .sdr_audio_req(sdr_audio_req),
     .sdr_audio_ack(sdr_audio_ack),
     
-    .ddr(ddr_f2),
+    .ddr(ddr_taitoz),
     
     .obj_debug_idx(obj_debug_idx),
     

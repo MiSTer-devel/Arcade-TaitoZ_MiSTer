@@ -6,8 +6,8 @@
 #include "sim_core.h"
 #include "sim_hierarchy.h"
 
-#include "F2.h"
-#include "F2___024root.h"
+#include "TaitoZ.h"
+#include "TaitoZ___024root.h"
 
 struct GfxCacheEntry
 {
@@ -104,9 +104,9 @@ class GfxCache
 
         entry->mHash = hash;
 
-        bool dar260 = G_F2_SIGNAL(cfg_260dar);
-        bool bpp15 = G_F2_SIGNAL(cfg_bpp15);
-        bool bppmix = G_F2_SIGNAL(cfg_bppmix);
+        bool dar260 = G_TAITOZ_SIGNAL(cfg_260dar);
+        bool bpp15 = G_TAITOZ_SIGNAL(cfg_bpp15);
+        bool bppmix = G_TAITOZ_SIGNAL(cfg_bppmix);
 
         for (int i = 0; i < 16; i++)
         {
@@ -190,7 +190,7 @@ class GfxCache
         int bytesize;
         bool dynamic;
 
-        const bool bpp6 = G_F2_SIGNAL(tc0200obj, ctrl_6bpp);
+        const bool bpp6 = G_TAITOZ_SIGNAL(tc0200obj, ctrl_6bpp);
 
         switch (format)
         {

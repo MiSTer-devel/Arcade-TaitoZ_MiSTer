@@ -7,8 +7,8 @@
 
 #include "gfx_cache.h"
 
-#include "F2.h"
-#include "F2___024root.h"
+#include "TaitoZ.h"
+#include "TaitoZ___024root.h"
 
 void get_obj_inst(uint16_t index, TC0200OBJ_Inst *inst)
 {
@@ -18,16 +18,16 @@ void get_obj_inst(uint16_t index, TC0200OBJ_Inst *inst)
 
     for (int i = 0; i < 8; i++)
     {
-        inst_data[(i * 2) + 0] = G_F2_SIGNAL(obj_ram, ram_l).m_storage[offset + i];
-        inst_data[(i * 2) + 1] = G_F2_SIGNAL(obj_ram, ram_h).m_storage[offset + i];
+        inst_data[(i * 2) + 0] = G_TAITOZ_SIGNAL(obj_ram, ram_l).m_storage[offset + i];
+        inst_data[(i * 2) + 1] = G_TAITOZ_SIGNAL(obj_ram, ram_h).m_storage[offset + i];
     }
 }
 
 uint16_t extended_code(uint16_t index, uint16_t code)
 {
-    if (G_F2_SIGNAL(cfg_190fmc))
+    if (G_TAITOZ_SIGNAL(cfg_190fmc))
     {
-        uint8_t *ctrl = G_F2_SIGNAL(tc0190fmc, ctrl).m_storage;
+        uint8_t *ctrl = G_TAITOZ_SIGNAL(tc0190fmc, ctrl).m_storage;
         uint8_t sel = (code >> 10) & 7;
         switch (sel)
         {
@@ -44,9 +44,9 @@ uint16_t extended_code(uint16_t index, uint16_t code)
         }
     }
 
-    if (G_F2_SIGNAL(cfg_obj_extender) == 1)
+    if (G_TAITOZ_SIGNAL(cfg_obj_extender) == 1)
     {
-        uint8_t ext = G_F2_SIGNAL(tc0200obj_extender, extension_ram, ram).m_storage[index];
+        uint8_t ext = G_TAITOZ_SIGNAL(tc0200obj_extender, extension_ram, ram).m_storage[index];
         return (code & 0xff) | (ext << 8);
     }
     else

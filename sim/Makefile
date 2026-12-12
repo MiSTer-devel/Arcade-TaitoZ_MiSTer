@@ -68,7 +68,7 @@ HDL_SRC  = ../rtl/fx68k/hdl/verilator/fx68k.sv ../rtl/fx68k/hdl/verilator/fx68kA
 HDL_SRC += ../rtl/system_consts.sv ../rtl/address_translator.sv ../rtl/game_board_config.sv
 HDL_SRC += ../rtl/rom_cache.sv
 HDL_SRC += ../rtl/tmp82c265.sv ../rtl/tc0030cmd.sv ../rtl/te7750.sv
-HDL_SRC += ../rtl/F2.sv ../rtl/video_timing.sv
+HDL_SRC += ../rtl/TaitoZ.sv ../rtl/video_timing.sv
 HDL_SRC += ../rtl/tc0430grw.sv ../rtl/tc0480scp.sv ../rtl/tc0200obj_koshien.sv
 HDL_SRC += ../rtl/tc0100scn.sv ../rtl/tc0110pr.sv ../rtl/tc0220ioc.sv ../rtl/tc0200obj.sv ../rtl/tc0140syt.sv
 HDL_SRC += ../rtl/tc0260dar.sv ../rtl/tc0200obj_extender.sv ../rtl/tc0360pri.sv ../rtl/tc0190fmc.sv
@@ -90,11 +90,11 @@ endif
 
 all: sim
 
-$(VERILATED_DIR)/F2.mk: $(HDL_SRC) $(HDL_GEN) Makefile
-	$(VERILATOR) $(VERILATOR_ARGS) -o F2 --prefix F2 --top sim_top $(HDL_SRC)
+$(VERILATED_DIR)/TaitoZ.mk: $(HDL_SRC) $(HDL_GEN) Makefile
+	$(VERILATOR) $(VERILATOR_ARGS) -o TaitoZ --prefix TaitoZ --top sim_top $(HDL_SRC)
 
-$(VERILATED_DIR)/F2__ALL.a: $(VERILATED_DIR)/F2.mk $(HDL_SRC) $(HDL_GEN)
-	$(MAKE) -C $(VERILATED_DIR) -f F2.mk
+$(VERILATED_DIR)/TaitoZ__ALL.a: $(VERILATED_DIR)/TaitoZ.mk $(HDL_SRC) $(HDL_GEN)
+	$(MAKE) -C $(VERILATED_DIR) -f TaitoZ.mk
 
 $(OBJ_DIR)/%.o: %.cpp
 	@mkdir -p $(dir $@)
@@ -104,7 +104,7 @@ $(OBJ_DIR)/verilator/%.o: $(VERILATOR_INC)/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) -o $@ -c $< $(CPPFLAGS)
 
-$(OBJS): $(VERILATED_DIR)/F2__ALL.a
+$(OBJS): $(VERILATED_DIR)/TaitoZ__ALL.a
 
 microrom.mem: ../rtl/fx68k/hdl/microrom.mem
 	cp $< $@
@@ -112,7 +112,7 @@ microrom.mem: ../rtl/fx68k/hdl/microrom.mem
 nanorom.mem: ../rtl/fx68k/hdl/nanorom.mem
 	cp $< $@
 
-sim: $(OBJS) $(VERILATOR_OBJS) $(VERILATED_DIR)/F2__ALL.a | microrom.mem nanorom.mem
+sim: $(OBJS) $(VERILATOR_OBJS) $(VERILATED_DIR)/TaitoZ__ALL.a | microrom.mem nanorom.mem
 	$(CXX) -o $@ $^ $(CPPFLAGS) $(LDFLAGS) $(LDLIBS) -lpthread -lz
 
 validate_mra: validate_mra.cpp mra_loader.cpp file_search.cpp third_party/miniz.cpp third_party/pugixml.cpp

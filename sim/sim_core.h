@@ -11,7 +11,7 @@
 #include "sim_memory.h"
 
 class VerilatedContext;
-class F2;
+class TaitoZ;
 class VerilatedFstC;
 class SimSDRAM;
 class SimDDR;
@@ -41,7 +41,7 @@ class SimCore
 {
   public:
     // Public members that external code needs access to
-    F2 *mTop;
+    TaitoZ *mTop;
     std::unique_ptr<SimVideo> mVideo;
     std::unique_ptr<SimDDR> mDDRMemory;
     std::unique_ptr<SimSDRAM> mSDRAM;

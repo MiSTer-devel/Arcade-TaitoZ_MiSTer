@@ -39,7 +39,7 @@ This document describes the C++ naming conventions used in the sim/ directory an
 
 ### Macros
 - **Convention**: UPPER_CASE
-- **Examples**: `F2_SIGNAL`, `UNIQUE_MEMORY_16B`
+- **Examples**: `TAITOZ_SIGNAL`, `UNIQUE_MEMORY_16B`
 
 ### Namespaces
 - **Convention**: lower_case

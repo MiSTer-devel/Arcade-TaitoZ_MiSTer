@@ -4,8 +4,8 @@
 #include "sim_hierarchy.h"
 #include "sim_core.h"
 
-#include "F2.h"
-#include "F2___024root.h"
+#include "TaitoZ.h"
+#include "TaitoZ___024root.h"
 
 class TC0360PRIWindow : public Window
 {
@@ -17,13 +17,13 @@ class TC0360PRIWindow : public Window
     void Init() {};
     void Draw()
     {
-        uint16_t color_in0 = G_F2_SIGNAL(tc0360pri, color_in0);
-        uint16_t color_in1 = G_F2_SIGNAL(tc0360pri, color_in1);
-        uint16_t color_in2 = G_F2_SIGNAL(tc0360pri, color_in2);
+        uint16_t color_in0 = G_TAITOZ_SIGNAL(tc0360pri, color_in0);
+        uint16_t color_in1 = G_TAITOZ_SIGNAL(tc0360pri, color_in1);
+        uint16_t color_in2 = G_TAITOZ_SIGNAL(tc0360pri, color_in2);
         uint8_t ctrl[16];
         for (int i = 0; i < 16; i++)
         {
-            ctrl[i] = G_F2_SIGNAL(tc0360pri, ctrl)[i];
+            ctrl[i] = G_TAITOZ_SIGNAL(tc0360pri, ctrl)[i];
         }
 
         ImGui::Text("Color0: %03X  Sel0: %d", color_in0 & 0xfff, (color_in0 >> 12) & 0x3);

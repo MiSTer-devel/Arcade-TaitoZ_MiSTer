@@ -6,8 +6,8 @@
 #include "sim_hierarchy.h"
 
 #include "gfx_cache.h"
-#include "F2.h"
-#include "F2___024root.h"
+#include "TaitoZ.h"
+#include "TaitoZ___024root.h"
 
 class TC0480SCPFlagsWindow : public Window
 {
@@ -25,7 +25,7 @@ class TC0480SCPFlagsWindow : public Window
         int16_t ctrl[32];
         for (int i = 0; i < 32; i++)
         {
-            ctrl[i] = G_F2_SIGNAL(tc0480scp, ctrl)[i];
+            ctrl[i] = G_TAITOZ_SIGNAL(tc0480scp, ctrl)[i];
         }
 
         ImGui::LabelText("BG0", "X:%d Y:%d Z:%d DX:%d DY:%d", ctrl[0], ctrl[4], ctrl[8], ctrl[16], ctrl[20]);
@@ -54,15 +54,15 @@ class TC0480SCPViewWindow : public Window
 
     bool IsWide()
     {
-        const uint16_t ctrl = G_F2_SIGNAL(tc0480scp, ctrl)[15];
+        const uint16_t ctrl = G_TAITOZ_SIGNAL(tc0480scp, ctrl)[15];
         return (ctrl & (1 << 7)) != 0;
     }
 
     uint16_t MemWord(uint32_t addr)
     {
         addr = (addr & 0xffff) >> 1;
-        uint8_t high = G_F2_SIGNAL(scn_mux_ram, ram_h)[addr];
-        uint8_t low = G_F2_SIGNAL(scn_mux_ram, ram_l)[addr];
+        uint8_t high = G_TAITOZ_SIGNAL(scn_mux_ram, ram_h)[addr];
+        uint8_t low = G_TAITOZ_SIGNAL(scn_mux_ram, ram_l)[addr];
 
         return (high << 8) | low;
     }

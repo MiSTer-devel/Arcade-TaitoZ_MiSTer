@@ -306,7 +306,7 @@ class MAMEParser:
 class MRAGenerator:
     """Generates MRA files from Machine objects for MiSTer FPGA."""
     
-    def __init__(self, machine, core_name="TaitoF2", output_dir=".", rbf=None, config_file=None, filename_prefix=""):
+    def __init__(self, machine, core_name="TaitoZ", output_dir=".", rbf=None, config_file=None, filename_prefix=""):
         self.machine = machine
         self.core_name = core_name
         self.output_dir = output_dir
@@ -1091,7 +1091,7 @@ def main():
     parser.add_argument("--machine", "-m", help="Process only the specified machine")
     parser.add_argument("--all-machines", "-a", action="store_true", help="Generate MRAs for all machines in the TOML machines section and their children")
     parser.add_argument("--output", "-o", default="mra", help="Output directory for MRA files")
-    parser.add_argument("--core", "-c", default="TaitoF2", help="Core name (default: TaitoF2)")
+    parser.add_argument("--core", "-c", default="TaitoZ", help="Core name (default: TaitoZ)")
     parser.add_argument("--rbf", "-r", help="RBF filename (defaults to core name)")
     parser.add_argument("--config", help="Path to TOML configuration file (default: mame2mra.toml in script directory)")
     parser.add_argument("--makefile", action="store_true", help="Generate Makefile rules for building MRA files")

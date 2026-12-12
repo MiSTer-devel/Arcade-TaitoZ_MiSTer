@@ -1,5 +1,5 @@
 #include "sim_state.h"
-#include "F2.h"
+#include "TaitoZ.h"
 #include "sim_ddr.h"
 #include "sim_core.h"
 
@@ -11,7 +11,7 @@
 #include <sstream>
 #include <iomanip>
 
-SimState::SimState(F2 *top, SimDDR *memory, int offset, int size)
+SimState::SimState(TaitoZ *top, SimDDR *memory, int offset, int size)
     : m_top(top), m_memory(memory), m_offset(offset), m_size(size), m_game_name("unknown")
 {
 }
@@ -68,7 +68,7 @@ bool SimState::restore_state(const char *filename)
     return true;
 }
 
-std::vector<std::string> SimState::get_f2state_files()
+std::vector<std::string> SimState::get_state_files()
 {
     std::vector<std::string> files;
     DIR *dir;
@@ -81,8 +81,8 @@ std::vector<std::string> SimState::get_f2state_files()
         while ((ent = readdir(dir)) != NULL)
         {
             std::string filename = ent->d_name;
-            // Check if filename ends with .f2state
-            if (filename.size() > 8 && filename.substr(filename.size() - 8) == ".f2state")
+            // Check if filename ends with .ss
+            if (filename.size() > 3 && filename.substr(filename.size() - 3) == ".ss")
             {
                 files.push_back(filename);
             }
@@ -98,7 +98,7 @@ std::vector<std::string> SimState::get_f2state_files()
 
 std::string SimState::generate_next_state_name()
 {
-    std::vector<std::string> existing_files = get_f2state_files();
+    std::vector<std::string> existing_files = get_state_files();
 
     // Find the next available number
     int next_num = 0;
@@ -108,7 +108,7 @@ std::string SimState::generate_next_state_name()
     {
         // Generate filename with 3-digit zero-padded number
         std::stringstream ss;
-        ss << std::setfill('0') << std::setw(3) << next_num << ".f2state";
+        ss << std::setfill('0') << std::setw(3) << next_num << ".ss";
         std::string candidate = ss.str();
 
         // Check if this filename already exists
@@ -132,5 +132,5 @@ std::string SimState::generate_next_state_name()
     }
 
     // Fallback if somehow we have 1000 save states
-    return "999.f2state";
+    return "999.ss";
 }

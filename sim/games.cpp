@@ -4,8 +4,8 @@
 #include "sim_ddr.h"
 #include "mra_loader.h"
 
-#include "F2.h"
-#include "F2___024root.h"
+#include "TaitoZ.h"
+#include "TaitoZ___024root.h"
 
 #include "file_search.h"
 #include <string.h>
@@ -47,7 +47,7 @@ static bool load_audio(const char *name)
         return false;
     }
 
-    memcpy(gSimCore.mTop->rootp->sim_top__DOT__f2_inst__DOT__sound_rom__DOT__ram.m_storage, data.data(), data.size());
+    memcpy(gSimCore.mTop->rootp->sim_top__DOT__taitoz_inst__DOT__sound_rom__DOT__ram.m_storage, data.data(), data.size());
 
     return true;
 }

@@ -1,8 +1,8 @@
 MAKEFLAGS+=w
 PYTHON=uv run
 QUARTUS_DIR = C:/intelFPGA_lite/17.0/quartus/bin64
-PROJECT = Arcade-TaitoF2
-CONFIG = Arcade-TaitoF2
+PROJECT = Arcade-TaitoZ
+CONFIG = Arcade-TaitoZ
 MISTER = root@mister-dev
 OUTDIR = output_files
 MAME_XML=util/mame.xml
@@ -24,14 +24,14 @@ SRCS_FULL = \
 
 SRCS = $(filter-out %_auto_ss.sv,$(SRCS_FULL))
 
-$(OUTDIR)/Arcade-TaitoF2-Fast.rbf: $(SRCS)
-	$(QUARTUS_DIR)/quartus_sh --flow compile $(PROJECT) -c Arcade-TaitoF2-Fast
+$(OUTDIR)/Arcade-TaitoZ-Fast.rbf: $(SRCS)
+	$(QUARTUS_DIR)/quartus_sh --flow compile $(PROJECT) -c Arcade-TaitoZ-Fast
 
-$(OUTDIR)/Arcade-TaitoF2.rbf: $(SRCS)
-	$(QUARTUS_DIR)/quartus_sh --flow compile $(PROJECT) -c Arcade-TaitoF2
+$(OUTDIR)/Arcade-TaitoZ.rbf: $(SRCS)
+	$(QUARTUS_DIR)/quartus_sh --flow compile $(PROJECT) -c Arcade-TaitoZ
 
 deploy.done: $(RBF)
-	scp $(RBF) $(MISTER):/media/fat/_Development/cores/TaitoF2.rbf
+	scp $(RBF) $(MISTER):/media/fat/_Development/cores/TaitoZ.rbf
 	echo done > deploy.done
 
 deploy: deploy.done
@@ -41,7 +41,7 @@ mister/%: releases/% deploy.done
 	scp "$<" $(MISTER):/media/fat/_Development/
 	ssh $(MISTER) "echo 'load_core _Development/$(notdir $<)' > /dev/MiSTer_cmd"
 
-mister: mister/F2.mra
+mister: mister/TaitoZ.mra
 mister/finalb: mister/Final\ Blow\ (World).mra
 mister/dinorex: mister/Dino\ Rex\ (World).mra
 mister/qjinsei: mister/Quiz\ Jinsei\ Gekijoh\ (Japan).mra

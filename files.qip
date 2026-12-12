@@ -1,5 +1,5 @@
-set_global_assignment -name SDC_FILE Arcade-TaitoF2.sdc
-set_global_assignment -name SYSTEMVERILOG_FILE Arcade-TaitoF2.sv
+set_global_assignment -name SDC_FILE Arcade-TaitoZ.sdc
+set_global_assignment -name SYSTEMVERILOG_FILE Arcade-TaitoZ.sv
 
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/fx68k/hdl/fx68k.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/fx68k/hdl/fx68kAlu.sv
@@ -9,7 +9,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/pause.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/savestate_ui.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/sdram.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/system_consts.sv
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/F2.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/TaitoZ.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/game_board_config.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/address_translator.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/tc0100scn.sv

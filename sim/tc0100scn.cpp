@@ -6,8 +6,8 @@
 #include "sim_hierarchy.h"
 
 #include "gfx_cache.h"
-#include "F2.h"
-#include "F2___024root.h"
+#include "TaitoZ.h"
+#include "TaitoZ___024root.h"
 
 class TC0100SCNViewWindow : public Window
 {
@@ -24,15 +24,15 @@ class TC0100SCNViewWindow : public Window
 
     bool IsWide()
     {
-        const uint16_t ctrl = G_F2_SIGNAL(scn0, ctrl)[6];
+        const uint16_t ctrl = G_TAITOZ_SIGNAL(scn0, ctrl)[6];
         return (ctrl & (1 << 4)) != 0;
     }
 
     uint16_t MemWord(uint32_t addr)
     {
         addr = (addr & 0xffff) >> 1;
-        uint8_t high = G_F2_SIGNAL(scn_ram_0, ram_h)[addr];
-        uint8_t low = G_F2_SIGNAL(scn_ram_0, ram_l)[addr];
+        uint8_t high = G_TAITOZ_SIGNAL(scn_ram_0, ram_h)[addr];
+        uint8_t low = G_TAITOZ_SIGNAL(scn_ram_0, ram_l)[addr];
 
         return (high << 8) | low;
     }

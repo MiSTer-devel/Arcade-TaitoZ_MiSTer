@@ -7,8 +7,8 @@
 #include "sim_hierarchy.h"
 #include "sim_command.h"
 #include "games.h"
-#include "F2.h"
-#include "F2___024root.h"
+#include "TaitoZ.h"
+#include "TaitoZ___024root.h"
 #include "verilated_fst_c.h"
 #include "sim_sdram.h"
 #include "sim_ddr.h"
@@ -79,7 +79,7 @@ void ui_game_changed()
     char title[64];
     const char *name = gSimCore.GetGameName();
 
-    snprintf(title, sizeof(title), "F2 - %s", name);
+    snprintf(title, sizeof(title), "TaitoZ - %s", name);
     imgui_set_title(title);
     refresh_state_files = true;
 }
@@ -115,7 +115,7 @@ void ui_draw()
         // Save/Restore State Section
         ImGui::Text("Save/Restore State");
 
-        static char state_filename[256] = "state.f2state";
+        static char state_filename[256] = "state.ss";
         ImGui::InputText("State Filename", state_filename, sizeof(state_filename));
 
         static std::vector<std::string> state_files;
@@ -124,7 +124,7 @@ void ui_draw()
         // Auto-generate filename when file list is loaded/updated
         if (refresh_state_files)
         {
-            state_files = state_manager->get_f2state_files();
+            state_files = state_manager->get_state_files();
             std::string auto_name = state_manager->generate_next_state_name();
             strncpy(state_filename, auto_name.c_str(), sizeof(state_filename) - 1);
             state_filename[sizeof(state_filename) - 1] = '\0';
@@ -133,11 +133,11 @@ void ui_draw()
 
         if (ImGui::Button("Save State"))
         {
-            // Ensure filename has .f2state extension
+            // Ensure filename has .ss extension
             std::string filename = state_filename;
-            if (filename.size() < 8 || filename.substr(filename.size() - 8) != ".f2state")
+            if (filename.size() < 3 || filename.substr(filename.size() - 3) != ".ss")
             {
-                filename += ".f2state";
+                filename += ".ss";
                 strncpy(state_filename, filename.c_str(), sizeof(state_filename) - 1);
                 state_filename[sizeof(state_filename) - 1] = '\0';
             }
@@ -145,7 +145,7 @@ void ui_draw()
             if (state_manager->save_state(state_filename))
             {
                 // Update file list after successfully saving
-                state_files = state_manager->get_f2state_files();
+                state_files = state_manager->get_state_files();
                 // Try to select the newly saved file
                 for (size_t i = 0; i < state_files.size(); i++)
                 {
@@ -182,7 +182,7 @@ void ui_draw()
         }
         else
         {
-            ImGui::Text("No state files found (*.f2state)");
+            ImGui::Text("No state files found (*.ss)");
         }
 
         ImGui::Separator();
@@ -237,11 +237,11 @@ class OffsetsWindow : public Window
 
     void Draw()
     {
-        Input("SCN0", &G_F2_SIGNAL(cfg_hofs_100scn0), &G_F2_SIGNAL(cfg_vofs_100scn0));
-        Input("OBJ", &G_F2_SIGNAL(cfg_hofs_200obj), &G_F2_SIGNAL(cfg_vofs_200obj));
-        Input("SCN1", &G_F2_SIGNAL(cfg_hofs_100scn1), &G_F2_SIGNAL(cfg_vofs_100scn1));
-        Input("SCP", &G_F2_SIGNAL(cfg_hofs_480scp), &G_F2_SIGNAL(cfg_vofs_480scp));
-        Input("GRW", &G_F2_SIGNAL(cfg_hofs_430grw), &G_F2_SIGNAL(cfg_vofs_430grw));
+        Input("SCN0", &G_TAITOZ_SIGNAL(cfg_hofs_100scn0), &G_TAITOZ_SIGNAL(cfg_vofs_100scn0));
+        Input("OBJ", &G_TAITOZ_SIGNAL(cfg_hofs_200obj), &G_TAITOZ_SIGNAL(cfg_vofs_200obj));
+        Input("SCN1", &G_TAITOZ_SIGNAL(cfg_hofs_100scn1), &G_TAITOZ_SIGNAL(cfg_vofs_100scn1));
+        Input("SCP", &G_TAITOZ_SIGNAL(cfg_hofs_480scp), &G_TAITOZ_SIGNAL(cfg_vofs_480scp));
+        Input("GRW", &G_TAITOZ_SIGNAL(cfg_hofs_430grw), &G_TAITOZ_SIGNAL(cfg_vofs_430grw));
     }
 };
 

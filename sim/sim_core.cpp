@@ -2,8 +2,8 @@
 #include "sim_core.h"
 #include "games.h"
 #include "sim_hierarchy.h"
-#include "F2.h"
-#include "F2___024root.h"
+#include "TaitoZ.h"
+#include "TaitoZ___024root.h"
 #include "verilated.h"
 #include "verilated_fst_c.h"
 #include "sim_sdram.h"
@@ -32,17 +32,17 @@ SimCore::~SimCore()
 }
 
 #define unique_memory_16b(instance, size)                                                                                                  \
-    std::make_unique<Memory16b>(mTop->rootp->F2_SIGNAL(instance, ram_l).m_storage, mTop->rootp->F2_SIGNAL(instance, ram_h).m_storage, size)
+    std::make_unique<Memory16b>(mTop->rootp->TAITOZ_SIGNAL(instance, ram_l).m_storage, mTop->rootp->TAITOZ_SIGNAL(instance, ram_h).m_storage, size)
 
-#define unique_memory_8b(instance, size) std::make_unique<Memory8b>(mTop->rootp->F2_SIGNAL(instance, ram).m_storage, size)
+#define unique_memory_8b(instance, size) std::make_unique<Memory8b>(mTop->rootp->TAITOZ_SIGNAL(instance, ram).m_storage, size)
 
 #define unique_memory_8b_2(instance1, instance2, size)                                                                                     \
-    std::make_unique<Memory8b>(mTop->rootp->F2_SIGNAL(instance1, instance2, ram).m_storage, size)
+    std::make_unique<Memory8b>(mTop->rootp->TAITOZ_SIGNAL(instance1, instance2, ram).m_storage, size)
 
 void SimCore::Init()
 {
     mContextp = new VerilatedContext;
-    mTop = new F2{mContextp};
+    mTop = new TaitoZ{mContextp};
     mTfp = nullptr;
 
     // Create memory subsystems
@@ -93,7 +93,7 @@ void SimCore::Tick(int count)
         if (mTfp)
             mTfp->dump(mContextp->time());
 
-        if (mSimulationWpSet && mTop->rootp->F2_SIGNAL(cpu_word_addr) == mSimulationWpAddr)
+        if (mSimulationWpSet && mTop->rootp->TAITOZ_SIGNAL(cpu_word_addr) == mSimulationWpAddr)
         {
             mSimulationRun = false;
             mSimulationStep = false;

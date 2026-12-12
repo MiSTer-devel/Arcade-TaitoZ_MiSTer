@@ -197,7 +197,7 @@ assign BUTTONS = 0;
 
 `include "build_id.v"
 localparam CONF_STR = {
-    "TaitoF2;SS3E000000:400000;",
+    "TaitoZ;SS3E000000:400000;",
     "-;",
     "P1,Video Settings;",
     "P1O[2:1],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
@@ -240,7 +240,7 @@ localparam CONF_STR = {
     "Restore state 3,",
     "Save to state 4,",
     "Restore state 4;",
-    "DEFMRA,/_Development/F2.mra;",
+    "DEFMRA,/_Development/TaitoZ.mra;",
     "v,1;",
     "V,v",`BUILD_DATE
 };
@@ -472,12 +472,12 @@ sdram sdram
     .ch4_ack(sdr_ch4_ack)
 );
 
-ddr_if ddr_host(), ddr_romload(), ddr_x(), ddr_romload_adaptor(), ddr_romload_loader(), ddr_f2(), ddr_rotate();
+ddr_if ddr_host(), ddr_romload(), ddr_x(), ddr_romload_adaptor(), ddr_romload_loader(), ddr_taitoz(), ddr_rotate();
 
 ddr_mux ddr_mux(
     .clk(clk_sys),
     .x(ddr_host),
-    .a(ddr_f2),
+    .a(ddr_taitoz),
     .b(ddr_x)
 );
 
@@ -633,7 +633,7 @@ always_ff @(posedge clk_sys) begin
     endcase
 end
 
-F2 F2(
+TaitoZ TaitoZ(
     .clk(clk_sys),
     .reset(reset),
 
@@ -688,7 +688,7 @@ F2 F2(
     .sdr_scn_mux_req(sdr_ch4_req),
     .sdr_scn_mux_ack(sdr_ch4_ack),
 
-    .ddr(ddr_f2),
+    .ddr(ddr_taitoz),
 
     .obj_debug_idx(13'h1fff),
 

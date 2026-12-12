@@ -90,7 +90,7 @@ reg [15:0] cmd_ctrl;
 reg [15:0] cmd_flags;
 wire ctrl_disable = cmd_ctrl[12];
 wire ctrl_flipscreen = cmd_ctrl[13];
-wire ctrl_6bpp = cmd_ctrl[8];
+wire ctrl_6bpp /* verilator public_flat */ = cmd_ctrl[8];
 wire ctrl_a14 = cmd_ctrl[0];
 wire ctrl_a13 = cmd_ctrl[10];
 
