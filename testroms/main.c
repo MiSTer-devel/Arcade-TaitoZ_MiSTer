@@ -6,6 +6,8 @@
 #include "input.h"
 #include "system.h"
 #include "page.h"
+#include "util.h"
+#include "debug_link.h"
 
 volatile uint32_t vblank_count = 0;
 volatile uint32_t dma_count = 0;
@@ -83,11 +85,16 @@ int main(int argc, char *argv[])
 
     input_update();
 
+#if defined(START_PAGE)
+    page_set_active(page_find(START_PAGE));
+#else
     page_set_next_active();
+#endif
     
     while(1)
     {
         input_update();
+        debug_link_update();
 
         // 0x0200 // ACC MODE
         // 0x0100 // Brightness? 

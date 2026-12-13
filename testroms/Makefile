@@ -11,10 +11,11 @@ MISTER_HOSTNAME=mister-dev
 TARGET = sci_test
 
 SRCS =  init.c main.c util.c page.c
-SRCS += interrupts_default.c comms.c tilemap.c input.c color.c printf/printf.c
+SRCS += interrupts_default.c debug_link.c tilemap.c input.c color.c printf/printf.c
 SRCS += obj_test.c audio_240p.c tc0360pri.c crc16.c
 
 SRCS += pages/access_timing.c
+SRCS += pages/debug_link_test.c
 SRCS += pages/sound_test.c
 SRCS += pages/finalb_obj.c
 SRCS += pages/general_360pri.c
@@ -44,6 +45,12 @@ CHR = font.chr
 ASM = savestate.s
 
 BUILD_DIR = build/$(TARGET)
+
+# START_PAGE=name selects the first page that is shown, it has its own build directory
+ifneq ($(START_PAGE),)
+BUILD_DIR := $(BUILD_DIR)_$(START_PAGE)
+endif
+
 ROM_DIR = ../roms
 
 OBJS = $(addprefix $(BUILD_DIR)/, $(SRCS:c=o)) \
@@ -57,6 +64,10 @@ DEFINES = -DPRINTF_SUPPORT_DECIMAL_SPECIFIERS=0 \
 	-DPRINTF_SUPPORT_LONG_LONG=0 \
 	-DPRINTF_ALIAS_STANDARD_FUNCTION_NAMES=1 \
 	-DPRINTF_ALIAS_STANDARD_FUNCTION_NAMES_HARD=1
+
+ifneq ($(START_PAGE),)
+DEFINES += -DSTART_PAGE=\"$(START_PAGE)\"
+endif
 
 CFLAGS = -march=68000 -ffreestanding $(DEFINES) -O2 --std=c2x -g
 LIBS = -lgcc
