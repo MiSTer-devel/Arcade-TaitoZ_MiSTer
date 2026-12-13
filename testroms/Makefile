@@ -43,6 +43,16 @@ endif
 
 CHR = font.chr 
 ASM = savestate.s
+AUDIO_ASM = artemio/sound.asm
+
+# The RAM test can't depend on any RAM working, so it does not use any C.
+# The sound CPU is not used, so it does not have a ROM.
+ifeq ($(TARGET),sci_ramtest)
+SRCS =
+CHR =
+ASM = ramtest/main_sci.s
+AUDIO_ASM =
+endif
 
 BUILD_DIR = build/$(TARGET)
 
@@ -58,6 +68,10 @@ OBJS = $(addprefix $(BUILD_DIR)/, $(SRCS:c=o)) \
 	   $(addprefix $(BUILD_DIR)/, $(ASM:s=o))
 BUILD_DIRS = $(sort $(dir $(OBJS))) 
 GLOBAL_DEPS = Makefile
+
+ifeq ($(TARGET),sci_ramtest)
+GLOBAL_DEPS += font.chr $(wildcard ramtest/*.inc)
+endif
 
 DEFINES = -DPRINTF_SUPPORT_DECIMAL_SPECIFIERS=0 \
 	-DPRINTF_SUPPORT_EXPONENTIAL_SPECIFIERS=0 \
@@ -85,6 +99,15 @@ SUB_ROM_HIGH  = c09-32.5
 SUB_ROM_SIZE  = 0x10000
 SUB_ASM       = sub_sci.s
 DEFINES += -DGAME_SCI=1
+else ifeq ($(TARGET),sci_ramtest)
+GAME = sci
+CPU_ROM_LOW   = c09-37.43
+CPU_ROM_HIGH  = c09-38.40
+CPU_ROM_SIZE  = 0x20000
+SUB_ROM_LOW   = c09-33.6
+SUB_ROM_HIGH  = c09-32.5
+SUB_ROM_SIZE  = 0x10000
+SUB_ASM       = ramtest/sub_sci.s
 else ifeq ($(TARGET),finalb_test)
 GAME = finalb
 CPU_ROM_LOW   = b82-09.ic23
@@ -152,8 +175,10 @@ $(GAME_DIR)/$(SUB_ROM_LOW): $(BUILD_DIR)/sub.bin | $(GAME_DIR)
 	$(SPLIT_ROM) $@ $< 2 0 $(SUB_ROM_SIZE)
 endif
 
-$(GAME_DIR)/$(AUDIO_CPU_ROM): artemio/sound.asm | $(GAME_DIR)
+ifneq ($(AUDIO_ASM),)
+$(GAME_DIR)/$(AUDIO_CPU_ROM): $(AUDIO_ASM) $(GLOBAL_DEPS) | $(GAME_DIR)
 	$(VASM) -Fbin -nosym -chklabels -o $@ $<
+endif
 
 
 $(BUILD_DIR)/%.o: %.c $(GLOBAL_DEPS) | $(BUILD_DIRS)
