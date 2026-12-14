@@ -5,6 +5,7 @@ Each item says how it is known:
 
 - **Traced**: continuity checked on a real board
 - **PAL**: from the equations in the PAL dumps
+- **Measured**: by a test program running on a real board
 - **Code**: from the game's program or from running it in MAME
 - **Inferred**: fits the evidence but has not been checked
 
@@ -43,7 +44,120 @@ equations.
 The address and data lines of IC19 and IC20 go to the TC0170ABT, and so do the
 address and data lines of both CPUs, on separate pins (traced, but not pin by
 pin). The CPU buses are never joined, so a CPU only has to wait when both want the
-RAM at the same time (inferred).
+RAM at the same time.
+
+The RAM and the clock, checked with a meter:
+
+- Pin 27 (write enable) of IC19 and IC20 are not connected to each other, so each byte has its
+  own write enable.
+- Pin 22 (output enable) is grounded, so a read is chip enable low with write enable high.
+- Both 68000s have the same clock, pin 15 of each is connected.
+
+- IC19 is the even byte (D8-D15) and IC20 the odd byte (D0-D7), from which write enable each byte
+  write uses.
+
+#### Arbitration and wait states
+
+Measured with a logic analyzer at 250 MS/s, see below. The rule fits 254774 of the 254784 accesses
+that were checked, and the other 10 are at the ends of the captures where it could not be applied.
+
+**Both 68000s run at 12 MHz**, not at 16 MHz as in MAME (clock measured at IC27 pin 15, and the main
+CPU does 0.75 times as many loops per frame as in MAME).
+
+With each event given the number of the clock period that it is in, from one falling edge of the
+clock to the next:
+
+    DTACK period = max(period of its own select, period in which the other select goes high) + 2
+
+- An access is never interrupted. The other CPU waits until the select of the first one is high,
+  and then gets its DTACK two clocks later, just like a new access.
+- If both select it in the same period the main CPU goes first, 2388 of 2388 times. That was with
+  the sub CPU's select going low 4 to 8 ns before the main CPU's, so it is a fixed priority.
+- There is no other priority. When both use it all the time they alternate, because the 68000 has its
+  select high between two accesses for long enough for the other one to get in.
+- Reads, writes and byte writes are the same, and which clock period it is does not matter.
+
+DTACK goes low 64-72 ns after the falling edge of the clock, 11-19 ns before the falling edge
+where the 68000 samples it. There is still a PAL in between, and the two CPUs do not get the same
+number of wait states from it:
+
+| CPU  | Select is low | Wait states without a collision |
+|------|---------------|---------------------------------|
+| Main | 3.5 clocks    | 1, sometimes 2                  |
+| Sub  | 4.5 clocks    | 2                               |
+
+The main CPU only just makes it: 10% of its accesses in the captures had one more wait state. The
+amount changed from one run to the next. That could be different on other boards, and the probes add
+some load. For the core 1 for the main CPU and 2 for the sub CPU is a good choice.
+
+With a collision, the wait states of the CPU that comes second depend on how much later it was:
+
+| Second CPU selects after | Main waits for sub | Sub waits for main |
+|--------------------------|--------------------|--------------------|
+| 0 clocks                 | Never happens      | 6                  |
+| 1 clock                  | 5                  | 5                  |
+| 2 clocks                 | 4                  | 4                  |
+| 3 clocks                 | 3                  | 3                  |
+| 4 clocks                 | 2                  | No collision       |
+
+One more when the main CPU has the extra wait state from above.
+
+RAM signals, as seen at IC19 and IC20:
+
+- The address changes about 24 ns after the select, when the RAM is free.
+- Chip enable goes low 12 ns before DTACK and high 16 ns after the select goes high.
+- Write enable goes low one clock after DTACK and high 8-12 ns after the select goes high. It is low
+  for 48 ns for the main CPU and 132 ns for the sub CPU.
+- So a write always ends with the CPU's own bus cycle. Nothing is written after the CPU is released.
+
+#### Measuring the timing
+
+The TC0170ABT is hard to probe. These are easier places for the same signals:
+
+| Channel | Signal                                 | Probe at             |
+|---------|----------------------------------------|----------------------|
+| 0       | Sub CPU shared DTACK                   | IC3 pin 17           |
+| 1       | Sub CPU shared select                  | IC2 pin 18           |
+| 4       | RAM address, high: sub CPU has the RAM | IC19 pin 10          |
+| 5       | CPU clock                              | IC27 pin 15, a 68000 |
+| 6       | RAM write enable                       | IC19 pin 27          |
+| 7       | RAM chip enable                        | IC19 pin 20          |
+| 8       | RAM write enable                       | IC20 pin 27          |
+| 9       | Main CPU shared DTACK                  | IC22 pin 14          |
+| 10      | Main CPU shared select                 | IC25 pin 15          |
+
+The channel numbers are how the logic analyzer is connected, 2 and 3 are not used.
+
+On bench-pc the analyzer is a DSLogic U3Pro32, used with `dsl-capture` from DSView. 250 MS/s works
+for these 9 channels, 500 MS/s does not because of the limit on USB memory. Device 0 is the demo.
+
+There are two test pages in `testroms`, which also work if the shared RAM has faulty data bits:
+
+- `shared_timing` is for the capture. Each CPU repeats one kind of access, the main CPU only
+  at the first word of the RAM and the sub CPU only at the last, so every address line shows who
+  has the RAM. The time between the accesses differs, so the two meet at many offsets in one
+  capture. Button 1 changes the main CPU's access and button 2 the sub CPU's, or the host sends
+  both as digits, like `12` and a newline.
+- `shared_waits` shows the average wait states of the main CPU, with nothing connected.
+
+| Digit | Access                             |
+|-------|------------------------------------|
+| 0     | None                               |
+| 1     | Read word                          |
+| 2     | Write word                         |
+| 3     | Write even byte                    |
+| 4     | Write odd byte                     |
+| 5     | `MOVEM` read, 9 words in a row     |
+| 6     | `MOVEM` write, 8 words in a row    |
+
+In the two `MOVEM` modes the lowest address lines change during the burst.
+
+The core's version of the chip is `rtl/tc0170abt.sv`. `make` in `sim/tc0170abt` checks it against a
+part of these captures, and with two 68000s that use the shared RAM at the same time. All of the
+captures (265110 accesses) gave the same DTACK and write enable periods as the board.
+
+Not known, and not needed for the game: what happens during a `TAS`, where the select stays low for
+the read and the write. The core keeps the RAM for both and has no wait states for the write.
 
 #### How the game uses it
 
@@ -118,16 +232,14 @@ on a real board (hardware). That covers `a00000-a01ffd`, the control word at
 
 ### Still to find out
 
-- Wait states for a shared RAM access with and without a collision, for reads and
-  writes.
-- Which CPU wins when both select the RAM at the same time.
-- Whether the TC0170ABT latches data, so that it can finish a write after it has
-  released the CPU.
 - Whether main CPU A14 (68000 pin 42) reaches the TC0170ABT. If it does not then
   `10c000-10ffff` is a mirror.
 - Whether IC25 pin 18 is the select for IC36 and IC39.
-- Which RAM is the even byte, in both pairs.
-- The rest of the TC0170ABT pinout, including its clock and RAM control signals.
+- Which RAM is the even byte, for the RAMs that are not shared.
+- The rest of the TC0170ABT pinout, including its clock.
+- Where bit 0 of the control register, the sub CPU's reset, is stored. It could be in the TC0170ABT
+  or in a separate latch. The way to find out is to follow pins 17 (HALT) and 18 (RESET) of the sub
+  68000 back. Also whether the sub CPU is in reset after power on.
 
 ## S.C.I. PAL equations
 
