@@ -3,11 +3,11 @@
 //
 // Each line of a capture file is one access:
 //
-//   m|s  r|w|e|o  select low  select high  DTACK low  write enable low
+//   m|s  r|w|e|o|t  select low  select high  DTACK low  write enable low
 //
 // The numbers are periods of the CPU clock, from one falling edge to the next. A select always goes
 // low in the second half of a period and high in the first half. The second column is read, write
-// word, write even byte or write odd byte.
+// word, write even byte, write odd byte or TAS of an even byte.
 
 #include "Vabt_replay.h"
 #include "verilated.h"
@@ -64,8 +64,11 @@ static int Replay(const char *name, const std::vector<Access> &accesses)
                 if (half == 0 && active[cpu] && active[cpu]->end == period)
                 {
                     a = active[cpu];
-                    const char wanted = a->kind == 'r' ? 0 : a->kind == 'w' ? 3 : a->kind == 'e' ? 2 : 1;
-                    if (dtackAt[cpu] != a->dtack || weAt[cpu] != a->we || lanes != wanted)
+                    const char wanted = a->kind == 'r' ? 0 : a->kind == 'w' ? 3 : a->kind == 'e' || a->kind == 't' ? 2 : 1;
+                    // The write enable of a TAS follows the data strobe, and the delays on the board put it
+                    // right at the end of the period
+                    const bool late = a->kind == 't' && weAt[cpu] + 1 == a->we;
+                    if (dtackAt[cpu] != a->dtack || (weAt[cpu] != a->we && !late) || lanes != wanted)
                     {
                         if (errors++ < 5)
                             printf("%s: %c %c at %ld: DTACK %ld, board %ld. WE %ld, board %ld\n", name,
@@ -88,7 +91,15 @@ static int Replay(const char *name, const std::vector<Access> &accesses)
                 cs = !a;
                 rw = !a || a->kind == 'r';
                 uds = !a || a->kind == 'o';
-                lds = !a || a->kind == 'e';
+                lds = !a || a->kind == 'e' || a->kind == 't';
+                if (a && a->kind == 't')
+                {
+                    // Six clocks before the end the read is done. Then come the idle clocks and the write,
+                    // in halves of a period before the end
+                    const long left = (a->end - period) * 2 - half;
+                    rw = left > 5;
+                    uds = left <= 12 && left > 3;
+                }
             };
             Drive(0, top.m_cs_n, top.m_rw, top.m_uds_n, top.m_lds_n);
             Drive(1, top.s_cs_n, top.s_rw, top.s_uds_n, top.s_lds_n);

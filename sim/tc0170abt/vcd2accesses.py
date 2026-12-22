@@ -85,6 +85,8 @@ def accesses(path):
             even, odd = (write_enable(n, dtacks[i], rise) for n in ("WE19", "WE20"))
             kind = "w" if even and odd else "e" if even else "o" if odd else "r"
             we = number(even or odd) if even or odd else -1
+            if kind == "e" and we - number(dtacks[i]) > 4:
+                kind = "t"  # the write of a TAS is much later
             result.append((fall, rise, cpu, kind, number(fall), number(rise), number(dtacks[i]), we))
     result.sort()
     # Leave out the ends, the accesses of the other CPU could be missing there. The first one must not

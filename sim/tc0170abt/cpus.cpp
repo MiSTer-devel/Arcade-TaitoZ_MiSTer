@@ -24,9 +24,12 @@ struct Cpu
     long start = 0, end = 0, waits = 0;
     int accessAddr = 0, accessDout = 0, accessDs = 0, accessDin = 0;
     bool accessRw = true;
+    bool accessRead = false;    // it started with a read, so it is a TAS if accessRw is false
+    int tasDin = 0;
 
     // The last access that is finished
     long lastStart = -10, lastEnd = -10, lastWaits = 0;
+    bool lastTas = false;
     bool done = false;
 };
 
@@ -105,6 +108,7 @@ static void Run(bool steady)
             {
                 c.active = true;
                 c.start = period;
+                c.accessRead = false;
             }
             if (c.active && c.cs)
             {
@@ -112,6 +116,11 @@ static void Run(bool steady)
                 c.accessDout = c.dout;
                 c.accessDs |= c.ds;
                 c.accessRw = c.rw;
+                if (c.rw && c.ds)
+                {
+                    c.accessRead = true;
+                    c.tasDin = dins[i];
+                }
             }
             if (c.active && !c.cs)
             {
@@ -120,7 +129,9 @@ static void Run(bool steady)
                 c.accessDin = dins[i];
 
                 // The select is low for 2.5 clocks without wait states
-                c.waits = c.end - c.start - 3;
+                // A TAS is a read and a write with six clocks more, which are not wait states
+                const bool tas = c.accessRead && !c.accessRw;
+                c.waits = c.end - c.start - 3 - (tas ? 6 : 0);
                 accesses[i]++;
                 waits[i] += c.waits;
 
@@ -130,6 +141,12 @@ static void Run(bool steady)
                     const int shift = lane * 8;
                     if (!(c.accessDs & (1 << lane)))
                         continue;
+                    if (tas && known[addr] && memory[addr] != ((c.tasDin >> shift) & 0xff))
+                        ERROR("%s CPU read %02x from %04x with TAS, should be %02x\n", i ? "sub" : "main",
+                              (c.tasDin >> shift) & 0xff, addr, memory[addr]);
+                    if (tas && (c.accessDout >> shift & 0xff) != ((c.tasDin >> shift & 0xff) | 0x80))
+                        ERROR("%s CPU wrote %02x with TAS after it read %02x\n", i ? "sub" : "main",
+                              (c.accessDout >> shift) & 0xff, (c.tasDin >> shift) & 0xff);
                     if (!c.accessRw)
                     {
                         memory[addr] = c.accessDout >> shift;
@@ -153,14 +170,14 @@ static void Run(bool steady)
                     ERROR("%s CPU should have been first\n", i ? "sub" : "main");
 
                 // The wait states in the documentation, for when the first one had none from a collision
-                if (late >= 0 && late < 5 && other.lastWaits == kFreeWaits[!i])
+                if (late >= 0 && late < 5 && other.lastWaits == kFreeWaits[!i] && !other.lastTas)
                 {
                     seen[i][late]++;
                     if (c.waits != kCollisionWaits[i][late])
                         ERROR("%s CPU had %ld wait states %ld clocks after the other, should be %d\n",
                               i ? "sub" : "main", c.waits, late, kCollisionWaits[i][late]);
                 }
-                c.lastStart = c.start, c.lastEnd = c.end, c.lastWaits = c.waits;
+                c.lastStart = c.start, c.lastEnd = c.end, c.lastWaits = c.waits, c.lastTas = tas;
             }
         }
     }
