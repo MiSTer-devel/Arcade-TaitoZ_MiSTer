@@ -10,3 +10,4 @@ deploy.done
 util/taito_emu
 util/vasmz80_oldstyle
 util/cfg/
+util/video_view_levels.json
