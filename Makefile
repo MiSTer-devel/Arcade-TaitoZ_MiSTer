@@ -42,10 +42,6 @@ mister/%: releases/% deploy.done
 	ssh $(MISTER) "echo 'load_core _Development/$(notdir $<)' > /dev/MiSTer_cmd"
 
 mister: mister/TaitoZ.mra
-mister/finalb: mister/Final\ Blow\ (World).mra
-mister/dinorex: mister/Dino\ Rex\ (World).mra
-mister/qjinsei: mister/Quiz\ Jinsei\ Gekijoh\ (Japan).mra
-
 
 rbf: $(OUTDIR)/$(CONFIG).rbf
 
@@ -53,7 +49,6 @@ sim:
 	$(MAKE) -j8 -C sim sim
 
 sim/run: sim/deadconx
-sim/test: sim/deadconx_test
 
 sim/%_test:
 	$(MAKE) -j8 -C testroms TARGET=$*_test
@@ -63,13 +58,13 @@ sim/%:
 	$(MAKE) -j8 -C sim run GAME=$*
 
 
-debug: debug/finalb_test
+debug: debug/sci_test
 
 debug/%:
 	$(MAKE) -j8 -C testroms debug TARGET=$*
 
 
-picorom: picorom/finalb_test
+picorom: picorom/sci_test
 
 picorom/%:
 	$(MAKE) -j8 -C testroms picorom TARGET=$*
@@ -95,4 +90,4 @@ releases:
 releases.patch:
 	diff -ruN -x "*.rbf" -x ".DS_Store" releases_clean releases > releases.patch || true
 
-.PHONY: sim sim/run sim/test mister debug picorom rtl/jt10_auto_ss.sv rtl/tv80_auto_ss.sv releases releases_clean releases.patch
+.PHONY: sim sim/run mister debug picorom rtl/jt10_auto_ss.sv rtl/tv80_auto_ss.sv releases releases_clean releases.patch

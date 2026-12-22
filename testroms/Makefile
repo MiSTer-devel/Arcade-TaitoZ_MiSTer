@@ -7,42 +7,26 @@ SPLIT_ROM = $(PYTHON) ../util/split_rom.py
 VASM = ../util/vasmz80_oldstyle
 MISTER_HOSTNAME=mister-dev
 
+# Set this to a machine, as user@host, to use the PicoROMs that are connected to it instead of local
+# ones. It needs picorom in its path or in ~/.local/bin
+PICOROM_HOST =
+
 
 TARGET = sci_test
 
 SRCS =  init.c main.c util.c page.c
 SRCS += interrupts_default.c debug_link.c tilemap.c input.c color.c printf/printf.c
-SRCS += obj_test.c audio_240p.c tc0360pri.c crc16.c
+SRCS += audio_240p.c tc0360pri.c crc16.c report.c sub_cpu.c
 
 SRCS += pages/access_timing.c
 SRCS += pages/debug_link_test.c
+SRCS += pages/ram_mirror.c pages/sub_control.c pages/bus_scan.c pages/sprite_ctrl.c
+SRCS += pages/shared_timing.c pages/bus_probe.c pages/road_test.c pages/video_tune.c
 SRCS += pages/sound_test.c
-SRCS += pages/finalb_obj.c
-SRCS += pages/general_360pri.c
-SRCS += pages/row_480scp.c
-SRCS += pages/zoom_480scp.c
-SRCS += pages/general_480scp.c
-SRCS += pages/align_430grw.c
-SRCS += pages/obj_cmd_test.c
 SRCS += pages/general_100scn.c
-SRCS += pages/obj_test1.c
-SRCS += pages/obj_test2.c
-SRCS += pages/obj_latching.c
-SRCS += pages/obj_test3.c
-SRCS += pages/obj_position.c
-SRCS += pages/obj_spooky.c
-
-# These need a TC0200OBJ, which is only on F2 boards
-TC0200OBJ_SRCS =  obj_test.c pages/finalb_obj.c pages/obj_cmd_test.c pages/obj_test1.c
-TC0200OBJ_SRCS += pages/obj_test2.c pages/obj_latching.c pages/obj_test3.c
-TC0200OBJ_SRCS += pages/obj_position.c pages/obj_spooky.c
-
-ifeq ($(TARGET),sci_test)
-SRCS := $(filter-out $(TC0200OBJ_SRCS), $(SRCS))
-endif
 
 CHR = font.chr 
-ASM = savestate.s
+ASM = savestate.s shared_access.s probe.s
 AUDIO_ASM = artemio/sound.asm
 
 # The RAM test can't depend on any RAM working, so it does not use any C.
@@ -67,7 +51,7 @@ OBJS = $(addprefix $(BUILD_DIR)/, $(SRCS:c=o)) \
 	   $(addprefix $(BUILD_DIR)/, $(CHR:chr=o)) \
 	   $(addprefix $(BUILD_DIR)/, $(ASM:s=o))
 BUILD_DIRS = $(sort $(dir $(OBJS))) 
-GLOBAL_DEPS = Makefile
+GLOBAL_DEPS = Makefile shared_access.inc probe_access.inc
 
 ifeq ($(TARGET),sci_ramtest)
 GLOBAL_DEPS += font.chr $(wildcard ramtest/*.inc)
@@ -108,44 +92,15 @@ SUB_ROM_LOW   = c09-33.6
 SUB_ROM_HIGH  = c09-32.5
 SUB_ROM_SIZE  = 0x10000
 SUB_ASM       = ramtest/sub_sci.s
-else ifeq ($(TARGET),finalb_test)
-GAME = finalb
-CPU_ROM_LOW   = b82-09.ic23
-CPU_ROM_HIGH  = b82-17.ic11
-AUDIO_CPU_ROM = b82_10.ic5
-CPU_ROM_SIZE  = 0x40000
-DEFINES += -DGAME_FINALB=1
-else ifeq ($(TARGET),ssi_test)
-GAME = ssi
-CPU_ROM_LOW   = c64_15-1.ic9 
-CPU_ROM_HIGH  = c64_16-1.ic8
-AUDIO_CPU_ROM = c64-09.13
-CPU_ROM_SIZE  = 0x40000
-DEFINES += -DGAME_SSI=1
-else ifeq ($(TARGET),qjinsei_test)
-GAME = qjinsei
-CPU_ROM_LOW   = d48-09 
-CPU_ROM_HIGH  = d48-10
-AUDIO_CPU_ROM = d48-11 
-CPU_ROM_SIZE  = 0x40000
-DEFINES += -DGAME_QJINSEI=1
-else ifeq ($(TARGET),driftout_test)
-GAME = driftout
-CPU_ROM_LOW   = ic46.rom
-CPU_ROM_HIGH  = ic45.rom
-AUDIO_CPU_ROM = do_50.rom
-CPU_ROM_SIZE  = 0x40000
-DEFINES += -DGAME_DRIFTOUT=1
-else ifeq ($(TARGET),deadconx_test)
-GAME = deadconxj
-CPU_ROM_LOW   = d28-06.3
-CPU_ROM_HIGH  = d28-07.5
-AUDIO_CPU_ROM = d28-10.6
-CPU_ROM_SIZE  = 0x40000
-DEFINES += -DGAME_DEADCONX=1
 else
-error
+$(error Unknown TARGET "$(TARGET)")
 endif
+
+# What to upload for "make picorom", as "device file size". The device in PICOROM_RESET is the one
+# with its reset pin connected to the board.
+PICOROM_RESET = cpua_low0
+PICOROM_UPLOADS  = "cpua_low0 $(CPU_ROM_LOW) 1MBit" "cpua_low1 $(CPU_ROM_HIGH) 1MBit"
+PICOROM_UPLOADS += "cpub_0 $(SUB_ROM_LOW) 512KBit" "cpub_1 $(SUB_ROM_HIGH) 512KBit"
 
 GAME_DIR = $(BUILD_DIR)/$(GAME)
 BUILT_BINS = $(addprefix $(GAME_DIR)/, $(CPU_ROM_LOW) $(CPU_ROM_HIGH) $(AUDIO_CPU_ROM) $(SUB_ROM_LOW) $(SUB_ROM_HIGH))
@@ -216,12 +171,20 @@ run: $(BUILT_BINS)
 	mkdir -p mame
 	cd mame && ../$(MAME) -window -nomaximize -resolution0 640x480 -rompath "$(ROMPATH)" $(GAME)
 
+# The board is held in reset during the upload, and stays in reset if it fails. The images are not
+# stored in flash.
+PICOROM_COMMANDS = set -e; picorom reset $(PICOROM_RESET) low; \
+	for args in $(PICOROM_UPLOADS); do picorom upload $$args; done; \
+	picorom reset $(PICOROM_RESET) z
+
 picorom: $(BUILT_BINS)
-	picorom reset cpu_high low
-	picorom upload cpu_low $(GAME_DIR)/$(CPU_ROM_LOW)
-	picorom upload cpu_high $(GAME_DIR)/$(CPU_ROM_HIGH)
-	#picorom upload audio_cpu $(GAME_DIR)/$(AUDIO_CPU_ROM) 1mbit
-	picorom reset cpu_high z
+ifeq ($(PICOROM_HOST),)
+	cd $(GAME_DIR) && sh -c '$(PICOROM_COMMANDS)'
+else
+	ssh $(PICOROM_HOST) 'mkdir -p picorom_upload'
+	scp -q $(BUILT_BINS) $(PICOROM_HOST):picorom_upload/
+	ssh $(PICOROM_HOST) 'PATH="$$HOME/.local/bin:$$PATH"; cd picorom_upload && sh -c '"'"'$(PICOROM_COMMANDS)'"'"
+endif
 
 mister: $(BUILD_DIR)/$(TARGET).zip
 

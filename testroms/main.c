@@ -8,6 +8,7 @@
 #include "page.h"
 #include "util.h"
 #include "debug_link.h"
+#include "sub_cpu.h"
 
 volatile uint32_t vblank_count = 0;
 volatile uint32_t dma_count = 0;
@@ -70,8 +71,7 @@ int main(int argc, char *argv[])
 {
 #if HAS_SUB_CPU
     // Let the sub CPU run so it can clear the road RAM, only it has access
-    // 0x1f is what the game uses, only the purpose of bit 0 is known
-    *CPUA_CTRL = 0x001f;
+    sub_start(SUB_BLOCK_OFFSET);
 #endif
 
     enable_interrupts();

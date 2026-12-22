@@ -3,7 +3,7 @@
 | %a0 is the address, %a1 is %a0 + 1. The data registers that are written are whatever the CPU
 | has in them. Mode 0 takes as long as modes 1 to 4 do without wait states, 8 clocks.
 
-    .equ ACCESS_MODES,  7
+    .equ ACCESS_MODES,  8
 
     .macro ACCESS mode
     .if \mode == 0
@@ -21,5 +21,7 @@
     movem.l (%a0), %d4-%d7      | 9 reads in a row, the 68000 reads one word too many
     .elseif \mode == 6
     movem.l %d4-%d7, (%a0)      | 8 writes in a row
+    .elseif \mode == 7
+    tas.b   (%a0)               | a read and a write of the even byte, in one bus cycle
     .endif
     .endm

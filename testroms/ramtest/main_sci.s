@@ -220,7 +220,7 @@ pass:
 
     | MAME has RAM all the way from 100000 to 10ffff, but the board only appears
     | to have 16K of main RAM and 16K of shared RAM. The game never uses
-    | 104000-107fff or 10c000-10ffff, they are probably mirrors. Testing across
+    | 104000-107fff or 10c000-10ffff, they are mirrors. Testing across
     | a mirror would report good RAM as bad.
     TEST    AREA_MAIN,     0x100000, 0x104000, 1
     TEST    AREA_SHARED,   0x108000, 0x10c000, 1
