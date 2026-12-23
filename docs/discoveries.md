@@ -284,6 +284,8 @@ the CPU waits for the next one that is far enough away. Times are in pixels of 1
   half a pixel): TC0100SCN 6.6, 14.6 and so on. Sprite RAM 1.3, 3.3 and so on, without 51.3, 59.3
   up to 363.3. Road RAM 13.1, 17.1 up to 417.1, and all of the pixels from there to 10 in the next
   line.
+- For the road RAM the slots were later seen on the RAM's pins: every 4th pixel, and each of 17 pixels
+  at the start of the line. See "How the road RAM is read and shared".
 
 **The number of sprites makes no difference** to the sprite RAM. The wait states and the times in a
 line were the same with empty lists, 64 sprites, and 512 full size sprites: all over the screen, all on
@@ -386,6 +388,9 @@ writes whole words to it and never reads it, checked over 90 seconds of attract
 mode (code). The sub CPU can read it back though: the RAM test's `ROAD` area passes
 on a real board (measured). That covers `a00000-a01ffd`, the control word at
 `a01ffe` was not tested.
+
+The RAM is shared in time slots: the chip reads it all the time and leaves one pixel in 4 to the
+sub CPU. See "How the road RAM is read and shared" under the TC0150ROD.
 
 ### What responds on the bus
 
@@ -778,6 +783,11 @@ that as 1920x1080 RGB without compression.
 - **Line 239 is not in the capture.** See the next section.
 - For about 2 seconds after a reset of the board the RetroTINK moves the picture: a grid that was fitted
   then was 2.5 capture pixels off. The program only remembers a grid that stood still for 2 seconds.
+- **A reset can move the picture by half a pixel or more.** The board's pixel clock comes up in one of
+  two places against HSYNC, see "How the road RAM is read and shared". Between 8 resets the picture was
+  in three places in the capture: 0, 0.56 and 0.85 pixels to the left. The grid of `video_tune` is only
+  right for the place the board was in then. Pictures that are compared pixel by pixel should be from
+  one run of the board, with the grid fitted in that run.
 
 ### Which pixels are on the screen
 
@@ -839,6 +849,12 @@ What limits the comparison:
   All of them are at a change of colour in the model, and two of them are side by side only in the
   noise (7 times) and in `two_ctrl_15` (4 times). The scenes with control bit 15 have more of them,
   because the picture changes every 8 pixels there.
+- A channel that goes from full to off takes a pixel to fall: green in the first red pixel after
+  yellow reads 76 to 117 of 255. Where it stays over the half the pixel counts as yellow. That is all
+  of the 47 and 63 pixels of `t15a_058` and `t15a_0d8` (105 to 121 there), one on each line. Both
+  scenes were captured with the logic analyser too, and every fetch is as the model has it.
+  The picture being a part of a pixel off the grid after a reset would do the same, see "Capturing the
+  screen". Which run of the board each scene was captured in was not kept.
 
 #### How a line is drawn
 
@@ -1067,9 +1083,9 @@ both together (`d15*`), the game's own road (`base_ctrl_8000`) and two roads (`t
 #### What the chip fetches
 
 Measured on 2026-12-22 with the logic analyser on A0-A7 of the road ROM (pins 9 to 2 of `c09-07`),
-HSYNC and VSYNC at the connector, 100 MS/s, for 21 scenes (`util/road_la.py`). `util/road_fetch.py`
+HSYNC and VSYNC at the connector, 100 MS/s, for 23 scenes (`util/road_la.py`). `util/road_fetch.py`
 works out the address of every fetch from the scene's road RAM with the rules of the model and compares:
-all 1,068,984 fetches of the 21 scenes agree, 252 lines of each, with and without control bits 14 and
+all 1,170,792 fetches of the 23 scenes agree, 252 lines of each, with and without control bits 14 and
 15, each road alone and both. So what the model says about the place counter and the edges is now also
 measured at the chip's pins and not only fitted to the picture.
 
@@ -1111,10 +1127,76 @@ measured at the chip's pins and not only fitted to the picture.
   The addresses in the list above are the model's, as `util/road_fetch.py` compares them. An FPGA
   copy that is to work with other data than this ROM has to use the chip's.
 
+#### How the road RAM is read and shared
+
+Measured on 2026-12-22 with 8 more probes: /OE, /WE, A0, A1, A10 and A11 of one of the road RAM chips,
+the road's select (IC2 pin 19) and what was meant to be its DTACK. A0 and A1 are the word of a line,
+A10 and A11 the page. `util/road_ram.py` checks the captures. Pixels are counted from where HSYNC
+rises, 424 in a line, as for the fetches: the fetch that starts at pixel `p` is for the screen's pixel
+`x = p - 45`.
+
+**The chip does not keep a line's words. It reads them again for every 8 pixels**, all through every
+line, and uses what it reads at once:
+
+| Pixel | 0-16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | ... |
+|-------|------|----|----|----|----|----|----|----|----|-----|
+| Road  | A | A | A | A | B | B | B | B | A | and so on to 423 |
+| Word  | 3 | 2 | 1 | 0 or 3 | 3 | 2 | 1 | 0 or 3 | 3 | |
+| Free for the CPU | yes | | | | yes | | | | yes | |
+
+- The page bits are those of the road that is read. The 4 address bits of all 1,027,776 pixels of 4
+  scenes are as this table has them.
+- **Word 2, 1 and 0 are read just before the fetches they are for.** The body fetch that starts at
+  pixel `2s` and the edge fetch after it use the X offset read at `2s - 3`, the right width read at
+  `2s - 2` and the left width read at `2s - 1`. So the place counter of the model is not a counter
+  that is loaded once: for every fetch it is made new from the X offset in the RAM and the pixel.
+  Only with control bit 14 do its upper bits stay, from the first read at pixel 17 or 21.
+- **The left width is only read in the left half.** Where the pixel of the fetch is in the right half
+  the chip has address 3 in that slot instead of 0. So by then, 2 pixels after reading the X offset, it
+  knows the half.
+- **A write is used at once.** The sub CPU changed one word of line `80` as fast as it could, between
+  two values, and the fetches of that line changed with it along the line. Each fetch has the value
+  that was in the RAM after the last slot of the CPU before its reads, for the X offset (505 fetches),
+  the left width (105) and the right width (400). The other lines were not changed.
+- **The control word is kept in the chip** and is also written to the RAM at `fff`. A new page for
+  road B was on the address pins in the next slot of road B, 10 ns after the end of /WE.
+- The RAM's /OE is always low.
+
+**The sub CPU gets the slot of word 3**, the one with the tile and the colours: every 4th pixel from
+20 to 420, in turn that of road A and of road B. In pixels 0 to 16 every pixel is such a slot (of road
+A), so the CPU can have any of them. All of 544,074 accesses in 23 captures were in these pixels:
+words, bytes, longs, reads and writes, RAM and control word.
+
+- An access takes one pixel. The RAM has the CPU's address for that pixel, and for a write /WE is low
+  for its second half (70 ns). A byte write only gives /WE to its own chip: the probed one is the
+  upper byte.
+- **The chip is not disturbed.** When the CPU has the slot the chip does not read word 3 then, and it
+  does not take what the CPU has on the bus either: with 11,000 writes in every frame of values that
+  would be other tiles and colours, no pixel outside of the changed line differed by more than 4 of
+  255 in the picture.
+- **Which slot the CPU gets:** the first one that starts at least 0.12 pixels after the select falls
+  for a read and 0.62 for a write (one CPU clock more, as the data strobe is later). The longest wait
+  was 4.2 and 4.7 pixels.
+- The select rises 1.7 to 2.4 pixels after the slot starts. The CPU takes the data that long after the
+  RAM has moved on to the chip's next read, so the chip holds the data for it (inferred). DTACK itself
+  was not seen: from when the CPU ends the cycle it comes near the end of the slot (inferred).
+- The channel on the DTACK pin never moved in any capture. If it was on IC3 pin 16, that pin is not
+  the road's DTACK.
+- This is the same on all lines, in vertical blank too.
+
+How soon a changed tile or colour (word 3) is used was not measured: the upper address bits of the ROM
+are not probed.
+
+**The pixel clock has two places against HSYNC.** In 19 resets and loads of the board the chip's pixels
+started either 0.6 samples (of 10 ns) after HSYNC rises (11 times) or 7.0 before (8 times): half a
+pixel apart, and it stayed for as long as the board ran. The text of the tilemap and the
+road move together with it: in the capture of the screen the whole picture was 0.6 to 0.85 pixels
+further left in one than in the other. So it is HSYNC that is early or late against all of the pixels.
+The tools find which it is from the captures.
+
 #### Not known
 
-- When the chip reads the road RAM for a line, and so how late a word can be written. All of the scenes
-  are still pictures.
+- How soon a new tile or colour of a line is used, see above.
 - Which stages of the counter bit 15 clocks.
 - Bits 12-13 of the control word and bit 15 of word 2 showed nothing, but only with still pictures.
 
@@ -1727,7 +1809,7 @@ has to get its DTACK from pin 16 or 18, probably from nRAM1 of IC2 (inferred).
 | 5 | A23 | Measured | Same |
 | 9 | nAS | Guess |  |
 | 14 | RW | Guess |  |
-| 16 | nDTACK_A | Guess | DTACK from an unknown source, perhaps the TC0150ROD |
+| 16 | nDTACK_A | Guess | DTACK from an unknown source. A probe that was meant to be on this pin did not move for accesses to the road RAM |
 | 17 | nDTACK_SHARED | Traced | From TC0170ABT pin 18 |
 | 18 | nDTACK_B | Guess | DTACK from an unknown source |
 
