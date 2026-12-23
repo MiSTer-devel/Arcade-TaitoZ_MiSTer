@@ -68,7 +68,8 @@ reg  [3:0] body_attr;
 reg  [4:0] edge_attr;
 reg  [3:0] edge_count;
 
-wire fetch_t cur = fetch[draw_index];
+fetch_t cur;
+assign cur = fetch[draw_index];
 wire body_start = draw_pixel == cur.body_start;
 wire edge_start = draw_pixel == cur.edge_start;
 

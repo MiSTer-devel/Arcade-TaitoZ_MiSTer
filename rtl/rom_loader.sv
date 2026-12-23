@@ -246,7 +246,8 @@ always_comb begin
         ioctl_wait = data_wait;
         data_strobe = valid_index & ioctl_download & ioctl_wr;
         data = ioctl_data;
-        busy = valid_index & ioctl_download;
+        // Also in the clock between the end of the download and the first read, or the core would run in it
+        busy = valid_index & (ioctl_download | (prev_download & ~wr_detected));
     end else begin
         ioctl_wait = 0;
         data_strobe = ddr_strobe;
@@ -286,13 +287,12 @@ always_ff @(posedge clk) begin
 
         DDR_WAIT: begin
             ddr.acquire <= 1;
-            if (~ddr.busy) begin
-                ddr.read <= 0;
-                if (ddr.rdata_ready) begin
-                    buffer <= ddr.rdata;
-                    ddr.acquire <= 0;
-                    state <= OUTPUT_DATA;
-                end
+            // The data can come while the DDR is busy
+            if (~ddr.busy) ddr.read <= 0;
+            if (ddr.rdata_ready) begin
+                buffer <= ddr.rdata;
+                ddr.acquire <= 0;
+                state <= OUTPUT_DATA;
             end
         end
 

@@ -216,19 +216,26 @@ end
 reg   [4:0] write_half;     // Half of a word of 8 pixels, one word of the DDR
 reg   [4:0] write_last;
 
-function [63:0] write_data(input [4:0] half);
-    for (int i = 0; i < 4; i = i + 1)
-        write_data[i * 16 +: 16] = { priority_bit, 3'd0, sprite_color, line_pen[{ half[0], 2'(i) }][half[4:1]] };
-endfunction
+// What the next write is
+wire  [4:0] write_next = state == ST_WRITE ? { first_word, 1'b0 } : write_half + 5'd1;
 
-function [7:0] write_enable(input [4:0] half);
-    for (int i = 0; i < 4; i = i + 1)
-        write_enable[i * 2 +: 2] = {2{line_used[half[4:1]][{ half[0], 2'(i) }]}};
-endfunction
+logic [63:0] write_data;
+logic  [7:0] write_enable;
+always_comb begin
+    for (int i = 0; i < 4; i = i + 1) begin
+        write_data[i * 16 +: 16] = { priority_bit, 3'd0, sprite_color, line_pen[{ write_next[0], 2'(i) }][write_next[4:1]] };
+        write_enable[i * 2 +: 2] = {2{line_used[write_next[4:1]][{ write_next[0], 2'(i) }]}};
+    end
+end
 
 wire  [5:0] first_column = x[8:3] + { 2'd0, first_word };
 
 assign idle = state == ST_IDLE & fifo_empty & cleared;
+
+// All of the words of a DDR access have to be transferred. If a write stops before that then the DDR port hangs
+// until the MiSTer is rebooted, also for other cores. So a reset waits for the end of an access.
+reg  draw_reset;
+wire draw_access = state == ST_READ_DATA || state == ST_WRITE_DATA;
 
 always_ff @(posedge clk) begin
     slice_valid <= 0;
@@ -361,7 +368,7 @@ always_ff @(posedge clk) begin
         ST_SLICES_END: if (~slice_valid) state <= ST_WRITE;
 
         ST_WRITE: begin
-            write_half <= { first_word, 1'b0 };
+            write_half <= write_next;
             write_last <= { last_word, 1'b1 };
             if (~any_word) state <= ST_NEXT_LINE;
             else begin
@@ -369,16 +376,16 @@ always_ff @(posedge clk) begin
                 ddr_draw.write <= 1;
                 ddr_draw.addr <= OBJ_FB_DDR_BASE + { 13'd0, buffer, screen_line[7:0], first_column, 4'd0 };
                 ddr_draw.burstcnt <= { 3'd0, last_word - first_word + 4'd1, 1'b0 };
-                ddr_draw.wdata <= write_data({ first_word, 1'b0 });
-                ddr_draw.byteenable <= write_enable({ first_word, 1'b0 });
+                ddr_draw.wdata <= write_data;
+                ddr_draw.byteenable <= write_enable;
                 state <= ST_WRITE_DATA;
             end
         end
 
         ST_WRITE_DATA: if (~ddr_draw.busy) begin
-            write_half <= write_half + 5'd1;
-            ddr_draw.wdata <= write_data(write_half + 5'd1);
-            ddr_draw.byteenable <= write_enable(write_half + 5'd1);
+            write_half <= write_next;
+            ddr_draw.wdata <= write_data;
+            ddr_draw.byteenable <= write_enable;
             if (write_half == write_last) begin
                 ddr_draw.write <= 0;
                 ddr_draw.acquire <= 0;
@@ -395,7 +402,8 @@ always_ff @(posedge clk) begin
         default: state <= ST_IDLE;
     endcase
 
-    if (reset) begin
+    draw_reset <= (reset | draw_reset) & draw_access;
+    if ((reset | draw_reset) & ~draw_access) begin
         state <= ST_IDLE;
         fifo_rd <= 10'd0;
         cached_zoom_x <= 8'h80;
@@ -437,6 +445,9 @@ wire [63:0] line_q;
 wire  [8:0] next_line = vcnt == 9'd261 ? 9'd0 : vcnt + 9'd1;
 
 assign cleared = ~clear_all;
+
+reg  show_reset;
+wire show_access = show_state == SHOW_READ_DATA || show_state == SHOW_CLEAR_DATA;
 
 // Column 0 is at hcnt 3, that is where the board has it beside the text and the road
 wire  [8:0] show_column = hcnt - 9'd3;
@@ -525,7 +536,8 @@ always_ff @(posedge clk) begin
         default: show_state <= SHOW_IDLE;
     endcase
 
-    if (reset) begin
+    show_reset <= (reset | show_reset) & show_access;
+    if ((reset | show_reset) & ~show_access) begin
         show_state <= SHOW_CLEAR_ALL;
         clear_all <= 1;
         clear_line <= 9'd0;
@@ -544,6 +556,9 @@ assign ddr_show.wdata = 64'd0;
 
 typedef enum bit [1:0] { SS_IDLE, SS_READ, SS_WRITE, SS_END } ss_state_t;
 ss_state_t ss_state;
+
+reg  ss_reset;
+wire ss_access = ss_state == SS_READ || ss_state == SS_WRITE;
 
 assign ddr_ss.byteenable = 8'hff;
 assign ddr_ss.burstcnt = 8'd1;
@@ -580,7 +595,8 @@ always_ff @(posedge clk) begin
         SS_END: if (~ssbus.read & ~ssbus.write) ss_state <= SS_IDLE;
     endcase
 
-    if (reset) begin
+    ss_reset <= (reset | ss_reset) & ss_access;
+    if ((reset | ss_reset) & ~ss_access) begin
         ss_state <= SS_IDLE;
         ddr_ss.acquire <= 0;
         ddr_ss.read <= 0;

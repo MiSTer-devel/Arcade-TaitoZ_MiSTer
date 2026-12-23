@@ -221,8 +221,18 @@ bool SimCore::SendIOCTLDataDDR(uint8_t index, uint32_t addr, const std::vector<u
 {
     printf("Starting DDR ioctl download (index=%d, size=%zu, addr=%08x)\n", (int)index, data.size(), addr);
 
+    // On the MiSTer the core already runs before the download, with nothing in its ROM
+    const char *run_before = getenv("SIM_RUN_BEFORE_LOAD");
+    if (run_before)
+    {
+        mTop->reset = 1;
+        Tick(100);
+        mTop->reset = 0;
+        Tick(atoi(run_before));
+    }
+
     mDDRMemory->load_data(data, addr, 1);
-    mTop->reset = 1;
+    mTop->reset = run_before ? 0 : 1;
     mTop->ioctl_download = 1;
     mTop->ioctl_index = index;
     mTop->ioctl_wr = 0;
@@ -234,7 +244,13 @@ bool SimCore::SendIOCTLDataDDR(uint8_t index, uint32_t addr, const std::vector<u
     mTop->ioctl_download = 0;
     Tick(2);
 
-    TickUntil([&] { return mTop->rootp->sim_top__DOT__rom_load_busy == 0; });
+    uint64_t timeout = mTotalTicks + 300000000;
+    TickUntil([&] { return mTop->rootp->sim_top__DOT__rom_load_busy == 0 || mTotalTicks > timeout; });
+    if (mTotalTicks > timeout)
+    {
+        printf("The ROM download does not end\n");
+        return false;
+    }
 
     mTop->reset = 0;
 

@@ -110,6 +110,7 @@ video_timing video_timing(
     .clk,
     .ce_13m,
     .lines_224(cfg.lines_224),
+    .sync_fix,
 
     .ce_pixel,
     .hcnt(global_hcnt),

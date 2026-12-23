@@ -3,6 +3,8 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <deque>
 #include <vector>
 #include <string>
 #include "file_search.h"
@@ -25,6 +27,8 @@ class SimDDR : public MemoryInterface
         busy_counter = 0;
         burst_counter = 0;
         burst_size = 0;
+        pending_read = false;
+        strict = getenv("SIM_DDR_STRICT") != nullptr;
     }
 
     bool load_data(const std::vector<uint8_t> &data, uint32_t offset = 0, uint32_t stride = 1)
@@ -113,6 +117,12 @@ class SimDDR : public MemoryInterface
     void clock(uint32_t addr, const uint64_t &wdata, uint64_t &rdata, bool read, bool write, uint8_t &busy_out, uint8_t &read_complete_out,
                uint8_t burstcnt = 1, uint8_t byteenable = 0xFF)
     {
+        if (strict)
+        {
+            clock_strict(addr, wdata, rdata, read, write, busy_out, read_complete_out, burstcnt, byteenable);
+            return;
+        }
+
         // Update busy status - simulate memory with occasional busy cycles
         if (busy)
         {
@@ -304,6 +314,92 @@ class SimDDR : public MemoryInterface
     }
 
   private:
+    // With SIM_DDR_STRICT set: like the DDR port of the DE-10. It is busy at random, a read takes long, reads are
+    // queued, and all of the words of a write have to come. A read before that hangs the port.
+    void clock_strict(uint32_t addr, uint64_t wdata, uint64_t &rdata, bool read, bool write, uint8_t &busy_out, uint8_t &read_complete_out,
+                      uint8_t burstcnt, uint8_t byteenable)
+    {
+        strict_time++;
+        strict_random = strict_random * 1664525u + 1013904223u;
+        uint32_t r = strict_random >> 16;
+
+        bool is_busy = strict_hung || (r & 3) == 0 || strict_reads.size() >= 8;
+        busy_out = is_busy ? 1 : 0;
+        read_complete_out = 0;
+
+        if (!strict_reads.empty() && strict_time >= strict_reads.front().ready && (r & 0x30) != 0)
+        {
+            StrictRead &q = strict_reads.front();
+            rdata = 0;
+            for (int i = 0; i < 8; i++)
+            {
+                if (q.addr + i < size)
+                    rdata |= static_cast<uint64_t>(memory[q.addr + i]) << (i * 8);
+            }
+            read_complete_out = 1;
+            q.addr += 8;
+            if (--q.words == 0)
+                strict_reads.pop_front();
+        }
+
+        if (is_busy)
+            return;
+
+        if (write)
+        {
+            if (strict_write_words == 0)
+            {
+                strict_write_words = burstcnt;
+                strict_write_addr = (addr & ~7u) - base_addr;
+            }
+            else if (((addr & ~7u) - base_addr) != strict_write_start && !strict_reported)
+            {
+                printf("DDR: write to %08x, but %d words of the one to %08x are missing\n", addr, strict_write_words,
+                       strict_write_start + base_addr);
+                fflush(stdout);
+                strict_reported = true;
+            }
+            if (strict_write_words == burstcnt)
+                strict_write_start = (addr & ~7u) - base_addr;
+            for (int i = 0; i < 8; i++)
+            {
+                if ((byteenable & (1 << i)) && strict_write_addr + i < size)
+                    memory[strict_write_addr + i] = (wdata >> (i * 8)) & 0xFF;
+            }
+            strict_write_addr += 8;
+            strict_write_words--;
+        }
+        else if (read)
+        {
+            if (strict_write_words != 0)
+            {
+                printf("DDR: hangs, read of %08x, but %d words of the write to %08x are missing\n", addr, strict_write_words,
+                       strict_write_start + base_addr);
+                fflush(stdout);
+                strict_hung = true;
+                return;
+            }
+            strict_reads.push_back({ (addr & ~7u) - base_addr, burstcnt, strict_time + 8 + (r & 0x0f) });
+        }
+    }
+
+    struct StrictRead
+    {
+        uint32_t addr;
+        int words;
+        uint64_t ready;
+    };
+
+    bool strict = false;
+    bool strict_hung = false;
+    bool strict_reported = false;
+    uint64_t strict_time = 0;
+    uint32_t strict_random = 1;
+    std::deque<StrictRead> strict_reads;
+    int strict_write_words = 0;
+    uint32_t strict_write_addr = 0;
+    uint32_t strict_write_start = 0;
+
     std::vector<uint8_t> memory;
     uint32_t size;
     uint32_t base_addr;
