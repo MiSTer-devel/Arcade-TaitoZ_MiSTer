@@ -30,6 +30,86 @@ default.snes = "B,A,X,Y,Start,Select,L,R"
 default.game = "Btn1,Btn2,Btn3,Btn4,-,-,Start,Coin,Pause,SS"
 sci = { snes = "B,A,X,Y,R,L,Start,Select", game = "Accelerator,Brake,Nitro,Gear,Gun,Center,Start,Coin,Pause,SS" }
 
+# The images of rtl/gear_indicator.sv for <rom index="1">, like the shifter in the layouts of MAME. 16x32 pixels,
+# the characters are in colors: 1 bit that is 0 for transparent, then 5 bits each of red, green and blue
+[gear_indicator]
+machines = ["contcirc", "chasehq", "sci", "dblaxle", "racingb"]     # and their clones
+low = """
+################
+#y...yyy.y...y.#
+#y...y.y.y...y.#
+#y...y.y.y.y.y.#
+#y...y.y.y.y.y.#
+#yyy.yyy..y.y..#
+#..............#
+#.....####.....#
+#....######....#
+#...########...#
+#...########...#
+#...########...#
+#...########...#
+#....######....#
+#.....####.....#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#..............#
+#w.w.w.www.w.w.#
+#w.w.w.w...w.w.#
+#www.w.w.w.www.#
+#w.w.w.w.w.w.w.#
+#w.w.w.www.w.w.#
+################
+"""
+high = """
+################
+#w...www.w...w.#
+#w...w.w.w...w.#
+#w...w.w.w.w.w.#
+#w...w.w.w.w.w.#
+#www.www..w.w..#
+#..............#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#......||......#
+#.....####.....#
+#....######....#
+#...########...#
+#...########...#
+#...########...#
+#...########...#
+#....######....#
+#.....####.....#
+#..............#
+#y.y.y.yyy.y.y.#
+#y.y.y.y...y.y.#
+#yyy.y.y.y.yyy.#
+#y.y.y.y.y.y.y.#
+#y.y.y.yyy.y.y.#
+################
+"""
+
+[gear_indicator.colors]
+"#" = "E989"    # frame and knob
+"." = "0000"    # transparent
+"|" = "B9F0"    # slot of the lever
+"y" = "FFEC"    # the gear that is selected
+"w" = "FFFF"    # the other one
+
 [pretty_names]
 # Pretty machine names for directory organization
 # Used for _alternatives/_<PRETTY_NAME>/ subdirectories

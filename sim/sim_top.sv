@@ -66,6 +66,8 @@ module sim_top(
     input       [1:0] ss_index,
     output      [3:0] ss_state_out,
 
+    input             gear_hold,
+
     input             sync_fix,
 
     input             pause
@@ -231,6 +233,11 @@ TaitoZ taitoz_inst(
     .bram_addr(bram_addr),
     .bram_data(bram_data),
     .bram_wr(bram_wr),
+    
+    .gear_hold(gear_hold),
+    .gear_wr(ioctl_wr && ioctl_index == 8'd1 && ioctl_addr < 25'd2048),
+    .gear_addr(ioctl_addr[10:0]),
+    .gear_data(ioctl_dout),
     
     .sync_fix(sync_fix),
     

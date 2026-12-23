@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cctype>
 
-bool MRALoader::load(const std::string &mraPath, std::vector<uint8_t> &romData, uint32_t &address)
+bool MRALoader::load(const std::string &mraPath, std::vector<uint8_t> &romData, uint32_t &address, int index)
 {
     romData.clear();
     m_lastError.clear();
@@ -35,12 +35,11 @@ bool MRALoader::load(const std::string &mraPath, std::vector<uint8_t> &romData, 
         g_fs.addSearchPath(mraDir.string());
     }
 
-    // Find the rom element with index="0" (or no index attribute)
+    // Find the rom element with this index, it is 0 without the attribute
     pugi::xml_node romNode;
     for (auto rom : doc.child("misterromdescription").children("rom"))
     {
-        int index = rom.attribute("index").as_int(0);
-        if (index == 0)
+        if (rom.attribute("index").as_int(0) == index)
         {
             romNode = rom;
             break;
@@ -49,7 +48,7 @@ bool MRALoader::load(const std::string &mraPath, std::vector<uint8_t> &romData, 
 
     if (!romNode)
     {
-        m_lastError = "No ROM element with index 0 found";
+        m_lastError = "No ROM element with index " + std::to_string(index) + " found";
         g_fs.restoreSearchPaths(savedPaths);
         return false;
     }

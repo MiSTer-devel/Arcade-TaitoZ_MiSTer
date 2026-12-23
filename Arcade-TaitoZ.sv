@@ -213,6 +213,7 @@ localparam CONF_STR = {
     "O[33:32],Rotary Input,Joystick,Paddle,Spinner,D-Pad;",
     "O[36:34],Rotary Sensitivity,100%,50%,25%,12%,6%,200%,150%,125%;",
     "O[37],Rotary Invert,No,Yes;",
+    "O[45],Gear Shift,Toggle,Hold;",
     "-;",
     "O[38],OSD Pause,No,Yes;",
     "O[39],Pause Dim,Yes,No;",
@@ -700,6 +701,11 @@ TaitoZ TaitoZ(
     .bram_addr,
     .bram_data,
     .bram_wr,
+
+    .gear_hold(status[45]),
+    .gear_wr(ioctl_wr && ioctl_index == 8'd1 && ioctl_addr < 25'd2048),
+    .gear_addr(ioctl_addr[10:0]),
+    .gear_data(ioctl_dout),
 
     .sync_fix
 );

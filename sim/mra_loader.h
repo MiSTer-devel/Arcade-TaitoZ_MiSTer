@@ -17,10 +17,12 @@ class MRALoader
      * Load an MRA file and assemble the ROM data
      * @param mraPath Path to the .mra file
      * @param romData Output vector to store the assembled ROM data
+     * @param index Index of the rom element to load
      * @param address Output DDR address to load the data at (0 if not used)
      * @return true if successful, false on error
      */
-    bool load(const std::string &mraPath, std::vector<uint8_t> &romData, uint32_t &address);
+    bool load(const std::string &mraPath, std::vector<uint8_t> &romData, uint32_t &address,
+              int index = 0);
 
     /**
      * Get the last error message

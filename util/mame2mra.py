@@ -550,6 +550,8 @@ class MRAGenerator:
         # Group ROMs by region and process each group
         self._process_rom_regions(roms)
         
+        self._add_gear_indicator(mra)
+        
         # Create the XML string
         mra_string = self._prettify(mra)
         
@@ -775,6 +777,22 @@ class MRAGenerator:
                 comment_text = f"Region '{region_name}': {', '.join(rom_details)}"
                 comment = ET.Comment(comment_text)
                 roms_elem.append(comment)
+    
+    def _add_gear_indicator(self, mra):
+        """Add the images for low and high gear as raw bytes, see gear_indicator in the config."""
+        gear = self.config.get("gear_indicator", {})
+        if not {self.machine.name, self.machine.romof} & set(gear.get("machines", [])):
+            return
+        
+        rom = ET.SubElement(mra, "rom")
+        rom.set("index", "1")
+        for name in ("low", "high"):
+            rows = gear[name].strip("\n").split("\n")
+            if len(rows) != 32 or any(len(row) != 16 for row in rows):
+                raise ValueError(f"The gear indicator '{name}' is not 16x32 pixels")
+            rom.append(ET.Comment(f"Gear indicator: {name}, 16x32 pixels, 1 bit visible and 5 bits each of RGB"))
+            lines = [" ".join(gear["colors"][c] for c in row) for row in rows]
+            self._add_child(rom, "part", "\n" + "\n".join("\t\t\t" + line for line in lines) + "\n\t\t")
     
     def _add_metadata(self, mra):
         """Add metadata from TOML config to the MRA."""

@@ -74,6 +74,13 @@ module TaitoZ(
     input       [7:0] bram_data,
     input             bram_wr,
 
+    input             gear_hold,        // High gear only while the button is pressed, for a real shifter
+
+    // The images of the gear indicator
+    input             gear_wr,
+    input      [10:0] gear_addr,
+    input       [7:0] gear_data,
+
     input             sync_fix,
 
     input             pause
@@ -782,11 +789,22 @@ end
 // Buttons: accelerator, brake, nitro, gear (1 = high), gun, center of the steering wheel. Where they
 // are connected is that of S.C.I.
 
+// The shifter of the cabinet is a switch that stays closed in high gear. With a button every press shifts,
+// as in MAME, and the game starts in low gear
+reg  gear_button_prev, gear_shifted;
+wire gear_high = gear_hold ? joystick_p1[7] : gear_shifted;
+
+always_ff @(posedge clk) begin
+    gear_button_prev <= joystick_p1[7];
+    if (joystick_p1[7] & ~gear_button_prev) gear_shifted <= ~gear_shifted;
+    if (reset) gear_shifted <= 0;
+end
+
 logic [7:0] IN0, IN1;
 
 always_comb begin
     IN0 = { 2'b00, joystick_p1[5], 1'b0, coin[1:0] ^ {2{cfg.io_coin_high}}, joystick_p1[8], 1'b0 };
-    IN1 = { 2'b00, joystick_p1[4], joystick_p1[7], start[0], joystick_p1[9], 1'b0, joystick_p1[6] };
+    IN1 = { 2'b00, joystick_p1[4], gear_high, start[0], joystick_p1[9], 1'b0, joystick_p1[6] };
 end
 
 // The TC0040IOC has the registers of the TC0220IOC behind two addresses: 1 selects the register that is
@@ -1245,9 +1263,26 @@ wire [7:0] color_mid  = cfg.palette_110pcr ? { color_ram_q[9:5], color_ram_q[9:7
 // The chips can not read their RAM while it is saved or restored, so the picture is black
 wire ss_blank = ss_state == SST_SAVE_WRITE || ss_state == SST_RESTORE_READ;
 
-assign red   = ss_blank ? 8'd0 : cfg.color_xrgb ? color_high : color_low;
-assign blue  = ss_blank ? 8'd0 : cfg.color_xrgb ? color_low : color_high;
-assign green = ss_blank ? 8'd0 : color_mid;
+gear_indicator gear_indicator(
+    .clk,
+
+    .wr(gear_wr),
+    .wr_addr(gear_addr),
+    .wr_data(gear_data),
+
+    .lines_224(cfg.lines_224),
+    .gear_high,
+
+    .ce_pixel,
+    .hblank,
+    .vblank,
+    .red_in(ss_blank ? 8'd0 : cfg.color_xrgb ? color_high : color_low),
+    .blue_in(ss_blank ? 8'd0 : cfg.color_xrgb ? color_low : color_high),
+    .green_in(ss_blank ? 8'd0 : color_mid),
+    .red,
+    .green,
+    .blue
+);
 
 TC0110PR #(.SS_IDX(SSIDX_110PCR)) tc0110pcr(
     .clk,

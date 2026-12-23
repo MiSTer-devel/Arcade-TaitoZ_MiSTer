@@ -31,12 +31,13 @@ uint32_t dipswitch_b = 0;
 
 // Access simulation state via global SimCore instance
 
-// Joystick 1 in bits 9-0, start in 19-16 and coins in 27-24. Left and right turn the steering wheel
+// Joystick 1 in bits 9-0, start in 19-16 and coins in 27-24. 28 is the hold option of the gear shift. Left and right turn the steering wheel
 static void set_buttons(uint32_t buttons)
 {
     gSimCore.mTop->joystick_p1 = buttons & 0x3ff;
     gSimCore.mTop->start = (buttons >> 16) & 0xf;
     gSimCore.mTop->coin = (buttons >> 24) & 0xf;
+    gSimCore.mTop->gear_hold = (buttons >> 28) & 1;
     gSimCore.mTop->analog_p1 = (buttons & BTN_LEFT) ? 0xc0 : (buttons & BTN_RIGHT) ? 0x40 : 0;
 }
 

@@ -199,6 +199,10 @@ bool game_init_mra(const char *mra_path)
         }
     }
 
+    // The gear indicator, not all games have one
+    if (loader.load(mra_path, romData, address, 1) && !gSimCore.SendIOCTLData(1, romData))
+        return false;
+
     printf("Successfully loaded MRA: %s\n", mra_path);
     return true;
 }
