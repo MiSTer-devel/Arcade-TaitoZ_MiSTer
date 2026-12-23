@@ -20,6 +20,10 @@ enum class CommandType
     RESET,
     SET_DIPSWITCH_A,
     SET_DIPSWITCH_B,
+    SET_ROM_PATH,
+    SET_BUTTONS,
+    LOAD_MEMORY,
+    SAVE_MEMORY,
     EXIT
 };
 

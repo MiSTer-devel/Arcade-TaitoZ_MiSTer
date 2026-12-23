@@ -11,12 +11,8 @@
 #include <string.h>
 #include <cstdio>
 
-static const char *game_names[N_GAMES] = {
-    "finalb",   "dondokod",  "megab",    "thundfox", "cameltry",    "qtorimon",     "liquidk",       "quizhq",        "ssi",
-    "gunfront", "growl",     "mjnquest", "footchmp", "koshien",     "yuyugogo",     "ninjak",        "solfigtr",      "qzquest",
-    "pulirula", "metalb",    "qzchikyu", "yesnoj",   "deadconx",    "dinorex",      "qjinsei",       "qcrayon",       "qcrayon2",
-    "driftout", "deadconxj", "metalba",  "hthero",   "finalb_test", "qjinsei_test", "driftout_test", "deadconx_test",
-};
+static const char *game_names[N_GAMES] = {"sci", "sciu", "sci_test"};
+static const char *board_names[N_BOARDS] = {"contcirc", "chasehq", "enforce", "bshark", "sci", "nightstr", "aquajack", "spacegun", "dblaxle", "racingb"};
 
 game_t game_find(const char *name)
 {
@@ -31,11 +27,11 @@ game_t game_find(const char *name)
     return GAME_INVALID;
 }
 
-const char *game_name(game_t game)
+const char *board_name(board_t board)
 {
-    if (game == GAME_INVALID)
+    if (board >= N_BOARDS)
         return "INVALID";
-    return game_names[game];
+    return board_names[board];
 }
 
 static bool load_audio(const char *name)
@@ -52,386 +48,102 @@ static bool load_audio(const char *name)
     return true;
 }
 
-static void load_finalb()
+// Four 16-bit ROMs that make a 64-bit word, the first one has the low bits
+static void load_sprites(const char *const (&names)[4])
 {
-    g_fs.addSearchPath("../roms/finalb.zip");
+    for (int i = 0; i < 4; i++)
+    {
+        std::vector<uint8_t> data;
+        if (!g_fs.LoadFile(names[i], data))
+        {
+            printf("Could not open sprite rom %s\n", names[i]);
+            return;
+        }
 
-    load_audio("b82_10.ic5");
-
-    gSimCore.mSDRAM->load_data("b82-09.ic23", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("b82-17.ic11", CPU_ROM_SDR_BASE + 0, 2);
-
-    gSimCore.mSDRAM->load_data("b82-07.ic34", SCN0_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("b82-06.ic33", SCN0_ROM_SDR_BASE + 0, 2);
-
-    gSimCore.mSDRAM->load_data("b82-02.ic1", ADPCMA_ROM_SDR_BASE, 1);
-    gSimCore.mSDRAM->load_data("b82-01.ic2", ADPCMB_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("b82-03.ic9", OBJ_DATA_DDR_BASE + 1, 4);
-    gSimCore.mDDRMemory->load_data("b82-04.ic8", OBJ_DATA_DDR_BASE + 0, 4);
-    gSimCore.mDDRMemory->load_data("b82-05.ic7", OBJ_DATA_DDR_BASE + 2, 4);
-    gSimCore.mDDRMemory->load_data("b82-05.ic7", OBJ_DATA_DDR_BASE + 3, 4);
-
-    gSimCore.SetGame(GAME_FINALB);
+        std::vector<uint8_t> bytes[2];
+        for (size_t n = 0; n < data.size(); n++)
+            bytes[n & 1].push_back(data[n]);
+        gSimCore.mDDRMemory->load_data(bytes[0], OBJ_DATA_DDR_BASE + i * 2, 8);
+        gSimCore.mDDRMemory->load_data(bytes[1], OBJ_DATA_DDR_BASE + i * 2 + 1, 8);
+    }
 }
 
-static void load_finalb_test()
+static void load_sci_common()
 {
-    g_fs.addSearchPath("../testroms/build/finalb_test/finalb/");
-    load_finalb();
+    g_fs.addSearchPath("../roms/sci.zip");
+
+    load_audio("c09-34.31");
+
+    gSimCore.mSDRAM->load_data("c09-33.6", SUB_ROM_SDR_BASE + 1, 2);
+    gSimCore.mSDRAM->load_data("c09-32.5", SUB_ROM_SDR_BASE + 0, 2);
+
+    gSimCore.mSDRAM->load_data("c09-05.16", SCN0_ROM_SDR_BASE, 1);
+    gSimCore.mSDRAM->load_data("c09-07.15", ROAD_ROM_SDR_BASE, 1);
+
+    gSimCore.mSDRAM->load_data("c09-14.42", ADPCMA_ROM_SDR_BASE + 0x000000, 1);
+    gSimCore.mSDRAM->load_data("c09-13.43", ADPCMA_ROM_SDR_BASE + 0x080000, 1);
+    gSimCore.mSDRAM->load_data("c09-12.44", ADPCMA_ROM_SDR_BASE + 0x100000, 1);
+    gSimCore.mSDRAM->load_data("c09-15.29", ADPCMB_ROM_SDR_BASE, 1);
+
+    load_sprites({"c09-04.52", "c09-02.54", "c09-03.53", "c09-01.55"});
+    gSimCore.mDDRMemory->load_data("c09-06.37", OBJ_MAP_DDR_BASE, 1);
+    gSimCore.mDDRMemory->load_data("c09-16.17", OBJ_ZOOM_DDR_BASE, 1);
+    gSimCore.mDDRMemory->load_data("c09-17.24", OBJ_ZOOM_DDR_BASE + 0x10000, 1);
+    gSimCore.mDDRMemory->load_data("c09-18.25", OBJ_ZOOM_DDR_BASE + 0x10400, 1);
 }
 
-static void load_qjinsei()
+static void load_sci()
 {
-    g_fs.addSearchPath("../roms/qjinsei.zip");
+    load_sci_common();
 
-    load_audio("d48-11");
-
-    gSimCore.mSDRAM->load_data("d48-09", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("d48-10", CPU_ROM_SDR_BASE + 0, 2);
-    gSimCore.mSDRAM->load_data("d48-03", CPU_ROM_SDR_BASE + 0x100000, 1);
-
-    gSimCore.mSDRAM->load_data("d48-04", SCN0_ROM_SDR_BASE, 1);
-
-    gSimCore.mSDRAM->load_data("d48-05", ADPCMA_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("d48-02", OBJ_DATA_DDR_BASE + 0, 2);
-    gSimCore.mDDRMemory->load_data("d48-01", OBJ_DATA_DDR_BASE + 1, 2);
-
-    gSimCore.SetGame(GAME_QJINSEI);
+    gSimCore.mSDRAM->load_data("c09-37.43", CPU_ROM_SDR_BASE + 1, 2);
+    gSimCore.mSDRAM->load_data("c09-38.40", CPU_ROM_SDR_BASE + 0, 2);
+    gSimCore.mSDRAM->load_data("c09-42.38", CPU_ROM_SDR_BASE + 0x40001, 2);
+    gSimCore.mSDRAM->load_data("c09-39.41", CPU_ROM_SDR_BASE + 0x40000, 2);
 }
 
-static void load_qjinsei_test()
+static void load_sciu()
 {
-    g_fs.addSearchPath("../testroms/build/qjinsei_test/qjinsei");
+    g_fs.addSearchPath("../roms/sciu.zip");
+    load_sci_common();
 
-    load_qjinsei();
+    gSimCore.mSDRAM->load_data("c09-43.43", CPU_ROM_SDR_BASE + 1, 2);
+    gSimCore.mSDRAM->load_data("c09-44.40", CPU_ROM_SDR_BASE + 0, 2);
+    gSimCore.mSDRAM->load_data("c09-41.38", CPU_ROM_SDR_BASE + 0x40001, 2);
+    gSimCore.mSDRAM->load_data("c09-39.41", CPU_ROM_SDR_BASE + 0x40000, 2);
 }
 
-static void load_dinorex()
+static void load_sci_test()
 {
-    g_fs.addSearchPath("../roms/dinorex.zip");
-
-    load_audio("d39-12.5");
-
-    gSimCore.mSDRAM->load_data("d39-14.9", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("d39-16.8", CPU_ROM_SDR_BASE + 0, 2);
-    gSimCore.mSDRAM->load_data("d39-04.6", CPU_ROM_SDR_BASE + 0x100000, 1);
-    gSimCore.mSDRAM->load_data("d39-05.7", CPU_ROM_SDR_BASE + 0x200000, 1);
-
-    gSimCore.mSDRAM->load_data("d39-06.2", SCN0_ROM_SDR_BASE, 1);
-
-    gSimCore.mSDRAM->load_data("d39-07.10", ADPCMA_ROM_SDR_BASE, 1);
-    gSimCore.mSDRAM->load_data("d39-08.4", ADPCMB_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("d39-01.29", OBJ_DATA_DDR_BASE, 1);
-    gSimCore.mDDRMemory->load_data("d39-02.28", OBJ_DATA_DDR_BASE + 0x200000, 1);
-    gSimCore.mDDRMemory->load_data("d39-03.27", OBJ_DATA_DDR_BASE + 0x400000, 1);
-
-    gSimCore.SetGame(GAME_DINOREX);
+    // Other start pages are in directories of their own, use --rom-path for them
+    g_fs.addSearchPath("../testroms/build/sci_test/sci");
+    load_sci();
 }
 
-static void load_liquidk()
-{
-    g_fs.addSearchPath("../roms/liquidk.zip");
-    load_audio("c49-08.ic32");
-
-    gSimCore.mSDRAM->load_data("c49-09.ic47", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("c49-11.ic48", CPU_ROM_SDR_BASE + 0, 2);
-    gSimCore.mSDRAM->load_data("c49-10.ic45", CPU_ROM_SDR_BASE + 0x40001, 2);
-    gSimCore.mSDRAM->load_data("c49-12.ic46", CPU_ROM_SDR_BASE + 0x40000, 2);
-
-    gSimCore.mSDRAM->load_data("c49-03.ic76", SCN0_ROM_SDR_BASE, 1);
-
-    gSimCore.mSDRAM->load_data("c49-04.ic33", ADPCMA_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("c49-01.ic54", OBJ_DATA_DDR_BASE, 1);
-    gSimCore.mDDRMemory->load_data("c49-02.ic53", OBJ_DATA_DDR_BASE + 0x80000, 1);
-
-    gSimCore.SetGame(GAME_LIQUIDK);
-}
-
-static void load_growl()
-{
-    g_fs.addSearchPath("../roms/growl.zip");
-
-    load_audio("c74-12.ic62");
-
-    gSimCore.mSDRAM->load_data("c74-10-1.ic59", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("c74-08-1.ic61", CPU_ROM_SDR_BASE + 0, 2);
-    gSimCore.mSDRAM->load_data("c74-11.ic58", CPU_ROM_SDR_BASE + 0x80001, 2);
-    gSimCore.mSDRAM->load_data("c74-14.ic60", CPU_ROM_SDR_BASE + 0x80000, 2);
-
-    gSimCore.mSDRAM->load_data("c74-01.ic34", SCN0_ROM_SDR_BASE, 1);
-
-    gSimCore.mSDRAM->load_data("c74-04.ic28", ADPCMA_ROM_SDR_BASE, 1);
-    gSimCore.mSDRAM->load_data("c74-05.ic29", ADPCMB_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("c74-03.ic12", OBJ_DATA_DDR_BASE, 1);
-    gSimCore.mDDRMemory->load_data("c74-02.ic11", OBJ_DATA_DDR_BASE + 0x100000, 1);
-
-    gSimCore.SetGame(GAME_GROWL);
-}
-
-static void load_megab()
-{
-    g_fs.addSearchPath("../roms/megablst.zip");
-
-    load_audio("c11-12.3");
-
-    gSimCore.mSDRAM->load_data("c11-07.55", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("c11-08.39", CPU_ROM_SDR_BASE + 0, 2);
-    gSimCore.mSDRAM->load_data("c11-06.54", CPU_ROM_SDR_BASE + 0x40001, 2);
-    gSimCore.mSDRAM->load_data("c11-11.38", CPU_ROM_SDR_BASE + 0x40000, 2);
-
-    gSimCore.mSDRAM->load_data("c11-05.58", SCN0_ROM_SDR_BASE, 1);
-
-    gSimCore.mSDRAM->load_data("c11-01.29", ADPCMA_ROM_SDR_BASE, 1);
-    gSimCore.mSDRAM->load_data("c11-02.30", ADPCMB_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("c11-03.32", OBJ_DATA_DDR_BASE, 2);
-    gSimCore.mDDRMemory->load_data("c11-04.31", OBJ_DATA_DDR_BASE + 1, 2);
-
-    gSimCore.SetGame(GAME_MEGAB);
-}
-
-static void load_driftout()
-{
-    g_fs.addSearchPath("../roms/driftout.zip");
-
-    load_audio("do_50.rom");
-
-    gSimCore.mSDRAM->load_data("ic46.rom", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("ic45.rom", CPU_ROM_SDR_BASE + 0, 2);
-
-    gSimCore.mSDRAM->load_data("do_piv.rom", PIVOT_ROM_SDR_BASE, 1);
-    gSimCore.mSDRAM->load_data("do_snd.rom", ADPCMA_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("do_obj.rom", OBJ_DATA_DDR_BASE, 1);
-
-    gSimCore.SetGame(GAME_DRIFTOUT);
-}
-
-static void load_cameltry()
-{
-    g_fs.addSearchPath("../roms/cameltry.zip");
-
-    load_audio("c38-08.bin");
-
-    gSimCore.mSDRAM->load_data("c38-11", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("c38-14", CPU_ROM_SDR_BASE + 0, 2);
-
-    gSimCore.mSDRAM->load_data("c38-02.bin", PIVOT_ROM_SDR_BASE, 1);
-    gSimCore.mSDRAM->load_data("c38-03.bin", ADPCMA_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("c38-01.bin", OBJ_DATA_DDR_BASE, 1);
-
-    gSimCore.SetGame(GAME_CAMELTRY);
-}
-
-static void load_driftout_test()
-{
-    g_fs.addSearchPath("../testroms/build/driftout_test/driftout/");
-    load_driftout();
-
-    g_fs.addSearchPath("../roms/growl.zip");
-    gSimCore.mSDRAM->load_data("c74-01.ic34", SCN0_ROM_SDR_BASE, 1);
-}
-
-static void load_pulirula()
-{
-    g_fs.addSearchPath("../roms/pulirula.zip");
-
-    load_audio("c98-14.rom");
-
-    gSimCore.mSDRAM->load_data("c98-12.rom", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("c98-16.rom", CPU_ROM_SDR_BASE + 0, 2);
-    gSimCore.mSDRAM->load_data("c98-06.rom", CPU_ROM_SDR_BASE + 0x80001, 2);
-    gSimCore.mSDRAM->load_data("c98-07.rom", CPU_ROM_SDR_BASE + 0x80000, 2);
-
-    gSimCore.mSDRAM->load_data("c98-04.rom", SCN0_ROM_SDR_BASE, 1);
-
-    gSimCore.mSDRAM->load_data("c98-05.rom", PIVOT_ROM_SDR_BASE, 1);
-
-    gSimCore.mSDRAM->load_data("c98-01.rom", ADPCMA_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("c98-02.rom", OBJ_DATA_DDR_BASE, 1);
-    gSimCore.mDDRMemory->load_data("c98-03.rom", OBJ_DATA_DDR_BASE + 0x100000, 1);
-
-    gSimCore.SetGame(GAME_PULIRULA);
-}
-
-static void load_ninjak()
-{
-    g_fs.addSearchPath("../roms/ninjak.zip");
-
-    load_audio("c85-14.ic54");
-
-    gSimCore.mSDRAM->load_data("c85-10x.ic50", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("c85-13x.ic49", CPU_ROM_SDR_BASE + 0, 2);
-    gSimCore.mSDRAM->load_data("c85-07.ic48", CPU_ROM_SDR_BASE + 0x40001, 2);
-    gSimCore.mSDRAM->load_data("c85-06.ic47", CPU_ROM_SDR_BASE + 0x40000, 2);
-
-    gSimCore.mSDRAM->load_data("c85-03.ic65", SCN0_ROM_SDR_BASE, 1);
-
-    gSimCore.mSDRAM->load_data("c85-04.ic31", ADPCMA_ROM_SDR_BASE, 1);
-    gSimCore.mSDRAM->load_data("c85-05.ic33", ADPCMB_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("c85-01.ic19", OBJ_DATA_DDR_BASE, 1);
-    gSimCore.mDDRMemory->load_data("c85-02.ic17", OBJ_DATA_DDR_BASE + 0x100000, 1);
-
-    gSimCore.SetGame(GAME_NINJAK);
-}
-
-static void load_thundfox()
-{
-    g_fs.addSearchPath("../roms/thundfox.zip");
-
-    load_audio("c28-14.3");
-
-    gSimCore.mSDRAM->load_data("c28-13-1.51", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("c28-16-1.40", CPU_ROM_SDR_BASE + 0, 2);
-    gSimCore.mSDRAM->load_data("c28-08.50", CPU_ROM_SDR_BASE + 0x40001, 2);
-    gSimCore.mSDRAM->load_data("c28-07.39", CPU_ROM_SDR_BASE + 0x40000, 2);
-
-    gSimCore.mSDRAM->load_data("c28-02.61", SCN0_ROM_SDR_BASE, 1);
-    gSimCore.mSDRAM->load_data("c28-01.63", SCN1_ROM_SDR_BASE, 1);
-
-    gSimCore.mSDRAM->load_data("c28-06.41", ADPCMA_ROM_SDR_BASE, 1);
-    gSimCore.mSDRAM->load_data("c28-05.42", ADPCMB_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("c28-03.29", OBJ_DATA_DDR_BASE, 2);
-    gSimCore.mDDRMemory->load_data("c28-04.28", OBJ_DATA_DDR_BASE + 0x1, 2);
-
-    gSimCore.SetGame(GAME_THUNDFOX);
-}
-
-static void load_deadconx()
-{
-    g_fs.addSearchPath("../roms/deadconx.zip");
-
-    load_audio("d28-10.6");
-
-    gSimCore.mSDRAM->load_data("d28-06.3", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("d28-12.5", CPU_ROM_SDR_BASE + 0, 2);
-    gSimCore.mSDRAM->load_data("d28-09.2", CPU_ROM_SDR_BASE + 0x80001, 2);
-    gSimCore.mSDRAM->load_data("d28-08.4", CPU_ROM_SDR_BASE + 0x80000, 2);
-
-    gSimCore.mSDRAM->load_data16be("d28-04.16", SCN1_ROM_SDR_BASE + 0x2, 4);
-    gSimCore.mSDRAM->load_data16be("d28-05.17", SCN1_ROM_SDR_BASE, 4);
-
-    gSimCore.mSDRAM->load_data("d28-03.10", ADPCMA_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("d28-01.8", OBJ_DATA_DDR_BASE, 1);
-    gSimCore.mDDRMemory->load_data("d28-02.9", OBJ_DATA_DDR_BASE + 0x100000, 1);
-
-    gSimCore.SetGame(GAME_DEADCONX);
-}
-
-static void load_deadconxj()
-{
-    load_deadconx();
-
-    g_fs.addSearchPath("../roms/deadconxj.zip");
-
-    gSimCore.mSDRAM->load_data("d28-07.5", CPU_ROM_SDR_BASE + 0, 2);
-
-    gSimCore.SetGame(GAME_DEADCONXJ);
-}
-
-static void load_deadconxj_test()
-{
-    g_fs.addSearchPath("../testroms/build/deadconx_test/deadconxj/");
-    load_deadconxj();
-}
-
-static void load_metalb()
-{
-    g_fs.addSearchPath("../roms/metalb.zip");
-
-    load_audio("d12-13.5");
-
-    gSimCore.mSDRAM->load_data("d16-16.8", CPU_ROM_SDR_BASE + 1, 2);
-    gSimCore.mSDRAM->load_data("d16-18.7", CPU_ROM_SDR_BASE + 0, 2);
-    gSimCore.mSDRAM->load_data("d12-07.9", CPU_ROM_SDR_BASE + 0x80001, 2);
-    gSimCore.mSDRAM->load_data("d12-06.6", CPU_ROM_SDR_BASE + 0x80000, 2);
-
-    gSimCore.mSDRAM->load_data16be("d12-03.14", SCN1_ROM_SDR_BASE + 0x2, 4);
-    gSimCore.mSDRAM->load_data16be("d12-04.13", SCN1_ROM_SDR_BASE, 4);
-
-    gSimCore.mSDRAM->load_data("d12-02.10", ADPCMA_ROM_SDR_BASE, 1);
-    gSimCore.mSDRAM->load_data("d12-05.16", ADPCMB_ROM_SDR_BASE, 1);
-
-    gSimCore.mDDRMemory->load_data("d12-01.20", OBJ_DATA_DDR_BASE, 1);
-
-    gSimCore.SetGame(GAME_METALB);
-}
-
-bool game_init(game_t game)
+bool game_init(game_t game, const char *rom_path)
 {
     g_fs.clearSearchPaths();
+    if (rom_path && rom_path[0])
+        g_fs.addSearchPath(rom_path);
     g_fs.addSearchPath(".");
 
     switch (game)
     {
-    case GAME_FINALB:
-        load_finalb();
+    case GAME_SCI:
+        load_sci();
         break;
-    case GAME_QJINSEI:
-        load_qjinsei();
+    case GAME_SCIU:
+        load_sciu();
         break;
-    case GAME_LIQUIDK:
-        load_liquidk();
-        break;
-    case GAME_DINOREX:
-        load_dinorex();
-        break;
-    case GAME_FINALB_TEST:
-        load_finalb_test();
-        break;
-    case GAME_QJINSEI_TEST:
-        load_qjinsei_test();
-        break;
-    case GAME_GROWL:
-        load_growl();
-        break;
-    case GAME_MEGAB:
-        load_megab();
-        break;
-    case GAME_DRIFTOUT:
-        load_driftout();
-        break;
-    case GAME_DRIFTOUT_TEST:
-        load_driftout_test();
-        break;
-    case GAME_CAMELTRY:
-        load_cameltry();
-        break;
-    case GAME_PULIRULA:
-        load_pulirula();
-        break;
-    case GAME_NINJAK:
-        load_ninjak();
-        break;
-    case GAME_THUNDFOX:
-        load_thundfox();
-        break;
-    case GAME_DEADCONX:
-        load_deadconx();
-        break;
-    case GAME_DEADCONXJ:
-        load_deadconxj();
-        break;
-    case GAME_DEADCONX_TEST:
-        load_deadconxj_test();
-        break;
-    case GAME_METALB:
-        load_metalb();
+    case GAME_SCI_TEST:
+        load_sci_test();
         break;
     default:
         return false;
     }
 
+    // It is the same board for all of them
+    gSimCore.SetBoard(BOARD_SCI);
     return true;
 }
 

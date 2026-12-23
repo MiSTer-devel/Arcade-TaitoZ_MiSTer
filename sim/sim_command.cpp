@@ -27,6 +27,10 @@ bool CommandQueue::parse_arguments(int argc, char **argv, std::string &game_name
                                            {"reset", required_argument, 0, 'r'},
                                            {"dipswitch-a", required_argument, 0, 'A'},
                                            {"dipswitch-b", required_argument, 0, 'B'},
+                                           {"rom-path", required_argument, 0, 'R'},
+                                           {"buttons", required_argument, 0, 'b'},
+                                           {"load-memory", required_argument, 0, 'L'},
+                                           {"save-memory", required_argument, 0, 'S'},
                                            {"headless", no_argument, 0, 'h'},
                                            {"verbose", no_argument, 0, 'v'},
                                            {"help", no_argument, 0, '?'},
@@ -38,7 +42,7 @@ bool CommandQueue::parse_arguments(int argc, char **argv, std::string &game_name
     // Reset getopt
     optind = 1;
 
-    while ((c = getopt_long(argc, argv, "l:s:c:f:p:t:Tx:g:m:r:A:B:hv?", long_options, &option_index)) != -1)
+    while ((c = getopt_long(argc, argv, "l:s:c:f:p:t:Tx:g:m:r:A:B:R:b:L:S:hv?", long_options, &option_index)) != -1)
     {
         switch (c)
         {
@@ -137,6 +141,22 @@ bool CommandQueue::parse_arguments(int argc, char **argv, std::string &game_name
         }
         break;
 
+        case 'R':
+            add(Command(CommandType::SET_ROM_PATH, optarg));
+            break;
+
+        case 'b':
+            add(Command(CommandType::SET_BUTTONS, (uint64_t)std::stoull(optarg, nullptr, 16)));
+            break;
+
+        case 'L':
+            add(Command(CommandType::LOAD_MEMORY, optarg));
+            break;
+
+        case 'S':
+            add(Command(CommandType::SAVE_MEMORY, optarg));
+            break;
+
         case 'h':
             headless = true;
             if (verbose)
@@ -167,7 +187,7 @@ bool CommandQueue::parse_arguments(int argc, char **argv, std::string &game_name
     }
     else if (!batch_mode)
     {
-        game_name = "finalb"; // Default game
+        game_name = "sci"; // Default game
     }
 
     // Add implicit exit only for headless mode
@@ -298,7 +318,7 @@ bool CommandQueue::parse_script_line(const std::string &line)
     else if (command == "load-mra" || command == "load_mra")
     {
         std::string mra_path;
-        iss >> mra_path;
+        std::getline(iss >> std::ws, mra_path); // The names have spaces
         if (mra_path.empty())
             return false;
         add(Command(CommandType::LOAD_MRA, mra_path));
@@ -337,6 +357,25 @@ bool CommandQueue::parse_script_line(const std::string &line)
         if (verbose)
             printf("Script: Set dipswitch B to 0x%llx\n", value);
     }
+    else if (command == "rom-path" || command == "load-memory" || command == "save-memory")
+    {
+        std::string value;
+        iss >> value;
+        if (value.empty())
+            return false;
+        add(Command(command == "rom-path"      ? CommandType::SET_ROM_PATH
+                    : command == "load-memory" ? CommandType::LOAD_MEMORY
+                                               : CommandType::SAVE_MEMORY,
+                    value));
+    }
+    else if (command == "buttons")
+    {
+        std::string hex_value;
+        iss >> hex_value;
+        if (hex_value.empty())
+            return false;
+        add(Command(CommandType::SET_BUTTONS, (uint64_t)std::stoull(hex_value, nullptr, 16)));
+    }
     else if (command == "wait" || command == "delay")
     {
         uint64_t ms;
@@ -370,17 +409,22 @@ void CommandQueue::print_usage(const char *program_name)
     printf("  --trace-start <file>   Start FST trace to file\n");
     printf("  --trace-stop           Stop FST trace\n");
     printf("  --script <file>        Execute commands from script file\n");
-    printf("  --load-game <name>     Load game by name (e.g. finalb, cameltry)\n");
+    printf("  --load-game <name>     Load game by name (e.g. sci, sciu, sci_test)\n");
     printf("  --load-mra <file>      Load game from MRA file\n");
     printf("  --reset <cycles>       Reset for specified number of cycles\n");
     printf("  --dipswitch-a <hex>    Set dipswitch A value (hex, e.g. ff)\n");
     printf("  --dipswitch-b <hex>    Set dipswitch B value (hex, e.g. 00)\n");
+    printf("  --rom-path <dir|zip>   Look for ROMs here first, for a --load-game after it\n");
+    printf("  --buttons <hex>        Hold these buttons. 9-0: center gun gear nitro brake accelerator up down\n");
+    printf("                         left right, 16: start, 24-25: coins\n");
+    printf("  --load-memory <r:file> Load a memory from a file. r is work, sub_work, shared, road, color,\n");
+    printf("  --save-memory <r:file> obj, screen or sound\n");
     printf("  --headless             Run without GUI (batch mode only)\n");
     printf("  --verbose              Print command execution details\n");
     printf("  --help                 Show this help message\n");
     printf("\nScript file format:\n");
     printf("  # Comments start with #\n");
-    printf("  load-game finalb\n");
+    printf("  load-game sci\n");
     printf("  dipswitch-a ff\n");
     printf("  dipswitch-b 00\n");
     printf("  reset 100\n");
@@ -392,8 +436,8 @@ void CommandQueue::print_usage(const char *program_name)
     printf("  screenshot test.png\n");
     printf("  save-state final.state\n");
     printf("\nExample:\n");
-    printf("  %s finalb --load-state test.state --run-frames 60 --screenshot out.png\n", program_name);
-    printf("  %s --load-game finalb --run-frames 60 --screenshot out.png\n", program_name);
+    printf("  %s sci --load-state test.state --run-frames 60 --screenshot out.png\n", program_name);
+    printf("  %s --load-game sci --run-frames 60 --screenshot out.png\n", program_name);
     printf("  %s --load-mra test.mra --headless --run-frames 100\n", program_name);
     printf("  %s --script test_sequence.txt\n", program_name);
 }

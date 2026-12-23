@@ -179,18 +179,8 @@ class MAMEParser:
         region = attrs.get('region')
         offset_str = attrs.get('offset')
         
-        # Handle offset as hexadecimal or decimal
-        offset = None
-        if offset_str is not None:
-            try:
-                # Try parsing as a regular integer (decimal or hex with 0x prefix)
-                offset = int(offset_str, 0)
-            except ValueError:
-                # If that fails, try parsing as a hexadecimal without 0x prefix
-                try:
-                    offset = int(offset_str, 16)
-                except ValueError:
-                    print(f"Warning: Could not parse offset '{offset_str}' for ROM '{name}'")
+        # The offset is hexadecimal, without 0x
+        offset = int(offset_str, 16) if offset_str is not None else None
                     
         status = attrs.get('status', 'good')
         optional = attrs.get('optional', 'no') == 'yes'
@@ -335,7 +325,8 @@ class MRAGenerator:
                         region_id = value.get("id")
                         swap = value.get("swap", False)
                         if region_id is not None:
-                            region_map[region_name] = {"id": region_id, "swap": swap}
+                            # With crc = [...] only these ROMs are used, one after the other in this order
+                            region_map[region_name] = {"id": region_id, "swap": swap, "crc": value.get("crc")}
                     elif isinstance(value, int):
                         # Old format still supported: direct ID assignment
                         region_map[region_name] = {"id": value, "swap": False}
@@ -637,14 +628,10 @@ class MRAGenerator:
         regions = {}
         unknown_regions = {}
         
-        sprites_hi_roms = []
-        
-        # First pass - handle sprites_hi region specially
         for rom in self.machine.roms:
-            if rom.region == "sprites_hi":
-                sprites_hi_roms.append(rom)
-            elif rom.region:
-                if rom.region in self.region_map:
+            if rom.region:
+                wanted = self.region_map.get(rom.region, {}).get("crc")
+                if rom.region in self.region_map and (not wanted or rom.crc in wanted):
                     if rom.region not in regions:
                         regions[rom.region] = []
                     regions[rom.region].append(rom)
@@ -653,18 +640,13 @@ class MRAGenerator:
                         unknown_regions[rom.region] = []
                     unknown_regions[rom.region].append(rom)
         
-        # Check if we have both sprites and sprites_hi regions (special case)
-        has_sprites_hi = len(sprites_hi_roms) > 0 and "sprites" in regions
-        
         # Process known regions
         for region_name, region_roms in regions.items():
             # Sort ROMs by offset within the region
             region_roms.sort(key=lambda r: r.offset if r.offset is not None else 0)
-            
-            # Special handling for sprites region when sprites_hi exists
-            if region_name == "sprites" and has_sprites_hi:
-                self._process_sprites_with_hi(roms_elem, region_roms, sprites_hi_roms)
-                continue
+            wanted = self.region_map[region_name].get("crc")
+            if wanted:
+                region_roms.sort(key=lambda r: wanted.index(r.crc))
             
             # Calculate total size of all ROMs in this region
             total_size = sum(rom.size for rom in region_roms)
@@ -688,8 +670,24 @@ class MRAGenerator:
             while i < len(region_roms):
                 rom = region_roms[i]
                 
+                # Four 16-bit ROMs that make a 64-bit word. The bytes stay in the order of the files
+                group = region_roms[i:i + 4]
+                if (len(group) == 4 and all(r.offset is not None for r in group) and
+                    [r.offset - rom.offset for r in group] == [0, 2, 4, 6]):
+                    
+                    interleave = ET.SubElement(roms_elem, "interleave")
+                    interleave.set("output", "64")
+                    
+                    for n, group_rom in enumerate(group):
+                        part = ET.SubElement(interleave, "part")
+                        if group_rom.crc:
+                            part.set("crc", group_rom.crc)
+                        part.set("name", group_rom.name)
+                        part.set("map", "00" * (3 - n) + "21" + "00" * n)
+                    
+                    i += 4
                 # Check if this ROM and the next one are interleaved (offsets differ by 2)
-                if (i + 1 < len(region_roms) and 
+                elif (i + 1 < len(region_roms) and 
                     rom.offset is not None and 
                     region_roms[i + 1].offset is not None and 
                     abs(rom.offset - region_roms[i + 1].offset) == 2):
@@ -777,111 +775,6 @@ class MRAGenerator:
                 comment_text = f"Region '{region_name}': {', '.join(rom_details)}"
                 comment = ET.Comment(comment_text)
                 roms_elem.append(comment)
-    
-    def _process_sprites_with_hi(self, roms_elem, sprites_roms, sprites_hi_roms):
-        """Special case processing for sprites + sprites_hi combination.
-        
-        In this case we expect:
-        - 2 ROMs in the sprites region
-        - 1 ROM in the sprites_hi region
-        
-        The sprites_hi ROM should be duplicated in the interleave with map="0100" and map="1000"
-        """
-        # Sort ROMs by offset within their respective regions
-        sprites_roms.sort(key=lambda r: r.offset if r.offset is not None else 0)
-        sprites_hi_roms.sort(key=lambda r: r.offset if r.offset is not None else 0)
-        
-        # Verify we have the expected number of ROMs
-        if len(sprites_roms) == 2 and len(sprites_hi_roms) == 1:
-            # Calculate total size, counting sprites_hi ROM twice (since we'll duplicate it)
-            total_size = sum(rom.size for rom in sprites_roms)
-            total_size += sprites_hi_roms[0].size * 2  # Count sprites_hi ROM twice
-            
-            # Get region info from mapping
-            region_info = self.region_map["sprites"]
-            region_id = region_info["id"]
-            swap = region_info.get("swap", False)
-            
-            # Add comment explaining the special case
-            comment_text = f"Region: sprites + sprites_hi (32-bit interleave), Size: {total_size} bytes"
-            comment = ET.Comment(comment_text)
-            roms_elem.append(comment)
-            
-            # Create region header part with ID and size
-            header_value = f"{region_id:02x}{total_size:06x}"
-            header_part = ET.SubElement(roms_elem, "part")
-            header_part.text = header_value
-            
-            # Create 32-bit interleave
-            interleave = ET.SubElement(roms_elem, "interleave")
-            interleave.set("output", "32")
-            
-            # Determine the map values based on the swap flag
-            if swap:
-                sprite1_map = "0010"
-                sprite2_map = "0001"
-                sprites_hi1_map = "1000"
-                sprites_hi2_map = "0100"
-            else:
-                sprite1_map = "0001"
-                sprite2_map = "0010"
-                sprites_hi1_map = "0100"
-                sprites_hi2_map = "1000"
-            
-            # Add the first sprite ROM
-            sprite1_part = ET.SubElement(interleave, "part")
-            if sprites_roms[0].crc:
-                sprite1_part.set("crc", sprites_roms[0].crc)
-            sprite1_part.set("name", sprites_roms[0].name)
-            sprite1_part.set("map", sprite1_map)
-            
-            # Add the second sprite ROM
-            sprite2_part = ET.SubElement(interleave, "part")
-            if sprites_roms[1].crc:
-                sprite2_part.set("crc", sprites_roms[1].crc)
-            sprite2_part.set("name", sprites_roms[1].name)
-            sprite2_part.set("map", sprite2_map)
-            
-            # Add the sprites_hi ROM twice
-            sprites_hi_part1 = ET.SubElement(interleave, "part")
-            if sprites_hi_roms[0].crc:
-                sprites_hi_part1.set("crc", sprites_hi_roms[0].crc)
-            sprites_hi_part1.set("name", sprites_hi_roms[0].name)
-            sprites_hi_part1.set("map", sprites_hi1_map)
-            
-            sprites_hi_part2 = ET.SubElement(interleave, "part")
-            if sprites_hi_roms[0].crc:
-                sprites_hi_part2.set("crc", sprites_hi_roms[0].crc)
-            sprites_hi_part2.set("name", sprites_hi_roms[0].name)
-            sprites_hi_part2.set("map", sprites_hi2_map)
-        else:
-            # Unexpected ROM count pattern - fallback to normal processing
-            print(f"Warning: Unexpected ROM count in sprites ({len(sprites_roms)}) or sprites_hi ({len(sprites_hi_roms)}) regions.")
-            print(f"Expected 2 sprites ROMs and 1 sprites_hi ROM. Reverting to standard processing.")
-            
-            # Calculate total size of sprites region only
-            total_size = sum(rom.size for rom in sprites_roms)
-            
-            # Get region info from mapping
-            region_info = self.region_map["sprites"]
-            region_id = region_info["id"]
-            
-            # Add comment
-            comment_text = f"Region: sprites, Size: {total_size} bytes"
-            comment = ET.Comment(comment_text)
-            roms_elem.append(comment)
-            
-            # Create region header part with ID and size
-            header_value = f"{region_id:02x}{total_size:06x}"
-            header_part = ET.SubElement(roms_elem, "part")
-            header_part.text = header_value
-            
-            # Process sprites ROMs normally
-            for rom in sprites_roms:
-                part = ET.SubElement(roms_elem, "part")
-                if rom.crc:
-                    part.set("crc", rom.crc)
-                part.set("name", rom.name)
     
     def _add_metadata(self, mra):
         """Add metadata from TOML config to the MRA."""

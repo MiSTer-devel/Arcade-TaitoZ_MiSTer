@@ -96,6 +96,10 @@ module memory_stream #(parameter COUNT = 32)
             is_reading <= 0;
         end
         else begin
+            // Released while waiting for a chip, because its data can be in the DDR too
+            ddr.acquire <= ~(state == WRITE_GATHER || state == READ_STREAM || state == QUERY_GATHER_FIRST ||
+                             state == QUERY_GATHER_NEXT || state == QUERY_GATHER_WAIT || state == QUERY_SCATTER_WAIT);
+
             case (state)
                 IDLE: begin
                     // Default signals
@@ -134,17 +138,16 @@ module memory_stream #(parameter COUNT = 32)
                 end
 
                 READ_HEADER_WAIT: begin
-                    if (~ddr.busy) begin
-                        ddr.read <= 0;
-                        if (ddr.rdata_ready) begin
-                            header_data <= ddr.rdata;
+                    // The data can come while the DDR is busy
+                    if (~ddr.busy) ddr.read <= 0;
+                    if (ddr.rdata_ready) begin
+                        header_data <= ddr.rdata;
 
-                            if (is_reading) begin
-                                end_addr <= current_addr + { ddr.rdata[61:32], 2'b00 };
-                                state <= READ_MEM_REQ;
-                            end else begin
-                                state <= QUERY_GATHER_FIRST;
-                            end
+                        if (is_reading) begin
+                            end_addr <= current_addr + { ddr.rdata[61:32], 2'b00 };
+                            state <= READ_MEM_REQ;
+                        end else begin
+                            state <= QUERY_GATHER_FIRST;
                         end
                     end
                 end
@@ -180,25 +183,25 @@ module memory_stream #(parameter COUNT = 32)
                 end
 
                 READ_MEM_WAIT: begin
-                    if (!ddr.busy) begin
-                        ddr.read <= 0;
-                        if (ddr.rdata_ready) begin
-                            buffer <= ddr.rdata;
-                            if (chunk_remaining == 0) begin
-                                if (&ddr.rdata[63:56]) begin
-                                    state <= IDLE;
-                                end else begin
-                                    chunk_remaining <= ddr.rdata[31:0];
-                                    chunk_width <= ddr.rdata[33:32];
-                                    chunk_index <= ddr.rdata[56+CHUNK_BITS-1:56];
-                                    write_req <= 1;
-                                    query_req <= 1;
-                                    query_delay <= 0;
-                                    state <= QUERY_SCATTER_WAIT;
-                                end
+                    // The data can come while the DDR is busy
+                    if (~ddr.busy) ddr.read <= 0;
+                    if (ddr.rdata_ready) begin
+                        buffer <= ddr.rdata;
+                        if (chunk_remaining == 0) begin
+                            if (&ddr.rdata[63:56]) begin
+                                state <= IDLE;
                             end else begin
-                                state <= READ_STREAM;
+                                chunk_remaining <= ddr.rdata[31:0];
+                                chunk_width <= ddr.rdata[33:32];
+                                chunk_index <= ddr.rdata[56+CHUNK_BITS-1:56];
+                                write_req <= 1;
+                                query_req <= 1;
+                                query_delay <= 0;
+                                word_counter <= 0;  // A chunk starts at a new word
+                                state <= QUERY_SCATTER_WAIT;
                             end
+                        end else begin
+                            state <= READ_STREAM;
                         end
                     end
                 end
@@ -213,7 +216,7 @@ module memory_stream #(parameter COUNT = 32)
                     end else if (&query_delay) begin
                         write_req <= 0;
                         query_req <= 0;
-                        current_addr <= current_addr + ((chunk_remaining + 32'd7) & 32'hFFFFFFF8);
+                        current_addr <= current_addr + (((chunk_remaining << chunk_width) + 32'd7) & 32'hFFFFFFF8);
                         chunk_remaining <= 0;
                         state <= READ_MEM_REQ;
                     end else begin
@@ -305,6 +308,7 @@ module memory_stream #(parameter COUNT = 32)
                         buffer[33:0] <= chunk_read_data[33:0];
                         buffer[56+CHUNK_BITS-1:56] <= chunk_index[CHUNK_BITS-1:0];
                         next_chunk_address <= 0;
+                        word_counter <= 0;
                         query_req <= 0;
                         read_req <= 0;
                         state <= WRITE_MEM_REQ;

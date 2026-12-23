@@ -46,10 +46,6 @@ static void reset_handler(void)
         "move.w  %D0, (0x500002)\n\t"
      );
 
-#if GAME_DEADCONX
-    //*(volatile uint16_t *)0x800000 = 0;
-    //*(volatile uint8_t *)0x700007 = 0;
-#endif
 
 */
     
@@ -76,10 +72,6 @@ static void reset_handler(void)
     {
         (*ctor_func)();
     }
-
-#if GAME_DEADCONX
-    *(volatile uint16_t *)0x800000 = 0;
-#endif
 
     /* Branch to main function */
     main();

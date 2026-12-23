@@ -104,42 +104,14 @@ class GfxCache
 
         entry->mHash = hash;
 
-        bool dar260 = G_TAITOZ_SIGNAL(cfg_260dar);
-        bool bpp15 = G_TAITOZ_SIGNAL(cfg_bpp15);
-        bool bppmix = G_TAITOZ_SIGNAL(cfg_bppmix);
-
         for (int i = 0; i < 16; i++)
         {
             uint8_t r, g, b;
             uint16_t p = (rawpal[i * 2 + 1]) | (rawpal[i * 2 + 0] << 8);
 
-            if (dar260)
-            {
-                if (bpp15 && bppmix)
-                {
-                    r = ((p & 0xf000) >> 8) | ((p & 0x0008) >> 0);
-                    g = ((p & 0x0f00) >> 4) | ((p & 0x0004) << 1);
-                    b = ((p & 0x00f0) >> 0) | ((p & 0x0002) << 2);
-                }
-                else if (bpp15)
-                {
-                    r = ((p & 0x7c00) >> 7);
-                    g = ((p & 0x03e0) >> 2);
-                    b = ((p & 0x001f) << 3);
-                }
-                else
-                {
-                    r = ((p & 0xf000) >> 8);
-                    g = ((p & 0x0f00) >> 4);
-                    b = ((p & 0x00f0) << 0);
-                }
-            }
-            else
-            {
-                b = ((p & 0xfc00) >> 7);
-                g = ((p & 0x03e0) >> 2);
-                r = ((p & 0x001f) << 3);
-            }
+            b = ((p & 0x7c00) >> 7);
+            g = ((p & 0x03e0) >> 2);
+            r = ((p & 0x001f) << 3);
 
             uint32_t c = (r << 24) | (g << 16) | (b << 8);
             if (i & 15)
@@ -190,14 +162,12 @@ class GfxCache
         int bytesize;
         bool dynamic;
 
-        const bool bpp6 = G_TAITOZ_SIGNAL(tc0200obj, ctrl_6bpp);
-
         switch (format)
         {
         case GfxCacheFormat::TC0200OBJ:
         {
             size = 16;
-            bytesize = bpp6 ? 16 * 16 : 16 * 8;
+            bytesize = 16 * 8;
             dynamic = false;
             break;
         }
@@ -264,27 +234,12 @@ class GfxCache
         if (format == GfxCacheFormat::TC0200OBJ)
         {
             size = 16;
-            if (bpp6)
+            for (int i = 0; i < 128; i++)
             {
-                for (int i = 0; i < 64; i++)
-                {
-                    dest[1] = pal32[((src[1] & 0xf0) >> 4)];
-                    dest[0] = pal32[((src[1] & 0x0f) >> 0)];
-                    dest[3] = pal32[((src[0] & 0xf0) >> 4)];
-                    dest[2] = pal32[((src[0] & 0x0f) >> 0)];
-                    dest += 4;
-                    src += 4;
-                }
-            }
-            else
-            {
-                for (int i = 0; i < 128; i++)
-                {
-                    dest[1] = pal32[((*src & 0xf0) >> 4)];
-                    dest[0] = pal32[((*src & 0x0f) >> 0)];
-                    dest += 2;
-                    src++;
-                }
+                dest[1] = pal32[((*src & 0xf0) >> 4)];
+                dest[0] = pal32[((*src & 0x0f) >> 0)];
+                dest += 2;
+                src++;
             }
         }
         else if (format == GfxCacheFormat::TC0480SCP)

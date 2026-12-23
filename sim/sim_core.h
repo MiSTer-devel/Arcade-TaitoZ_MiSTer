@@ -21,17 +21,18 @@ class GfxCache;
 enum class MemoryRegion : int
 {
     SCN_0 = 0,
-    SCN_MUX,
     COLOR,
     OBJ,
     WORK,
-    PIVOT,
-    OBJ_EXT,
+    SUB_WORK,
+    SHARED,
+    ROAD,
     SOUND,
     CPU_ROM,
+    SUB_ROM,
     SOUND_ROM,
     SCN0_ROM,
-    SCN1_ROM,
+    ROAD_ROM,
     OBJ_ROM,
 
     COUNT
@@ -89,8 +90,8 @@ class SimCore
         return mTotalTicks;
     }
 
-    void SetGame(game_t game);
-    game_t GetGame() const;
+    void SetBoard(board_t board);
+    board_t GetBoard() const;
     const char *GetGameName() const;
 
     MemoryInterface &Memory(MemoryRegion region)

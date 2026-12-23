@@ -683,10 +683,10 @@ TaitoZ TaitoZ(
     .sdr_audio_req(sdr_ch2_req),
     .sdr_audio_ack(sdr_ch2_ack),
 
-    .sdr_scn_mux_addr(sdr_ch4_addr),
-    .sdr_scn_mux_q(sdr_ch4_dout),
-    .sdr_scn_mux_req(sdr_ch4_req),
-    .sdr_scn_mux_ack(sdr_ch4_ack),
+    .sdr_road_addr(sdr_ch4_addr),
+    .sdr_road_q(sdr_ch4_dout),
+    .sdr_road_req(sdr_ch4_req),
+    .sdr_road_ack(sdr_ch4_ack),
 
     .ddr(ddr_taitoz),
 

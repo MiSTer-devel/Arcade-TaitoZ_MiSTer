@@ -13,7 +13,7 @@ VERILATED_DIR = verilated
 GAME ?=
 
 VERILATOR = verilator
-VERILATOR_ARGS = --cc --make gmake --trace-fst --Mdir $(VERILATED_DIR) -Ihdl --MMD --MP -Wno-TIMESCALEMOD
+VERILATOR_ARGS = --cc -O3 --x-assign fast --x-initial fast --noassert --make gmake --trace-fst --Mdir $(VERILATED_DIR) -Ihdl --MMD --MP -Wno-TIMESCALEMOD
 PYTHON = python3
 
 VERILATOR_INC = $(shell pkg-config --variable=includedir verilator)
@@ -36,10 +36,7 @@ SRCS = imgui/imgui.cpp \
 		sim_command.cpp \
 		games.cpp \
 		imgui_wrap.cpp \
-		tc0200obj.cpp \
-		tc0360pri.cpp \
 		tc0100scn.cpp \
-		tc0480scp.cpp \
 		third_party/miniz.cpp \
 		third_party/pugixml.cpp \
 		file_search.cpp \
@@ -65,14 +62,10 @@ endif
 LDLIBS=$(shell pkg-config --libs sdl2)
 
 HDL_SRC  = ../rtl/fx68k/hdl/verilator/fx68k.sv ../rtl/fx68k/hdl/verilator/fx68kAlu.sv ../rtl/fx68k/hdl/verilator/uaddrPla.sv
-HDL_SRC += ../rtl/system_consts.sv ../rtl/address_translator.sv ../rtl/game_board_config.sv
-HDL_SRC += ../rtl/rom_cache.sv
-HDL_SRC += ../rtl/tmp82c265.sv ../rtl/tc0030cmd.sv ../rtl/te7750.sv
-HDL_SRC += ../rtl/TaitoZ.sv ../rtl/video_timing.sv
-HDL_SRC += ../rtl/tc0430grw.sv ../rtl/tc0480scp.sv ../rtl/tc0200obj_koshien.sv
-HDL_SRC += ../rtl/tc0100scn.sv ../rtl/tc0110pr.sv ../rtl/tc0220ioc.sv ../rtl/tc0200obj.sv ../rtl/tc0140syt.sv
-HDL_SRC += ../rtl/tc0260dar.sv ../rtl/tc0200obj_extender.sv ../rtl/tc0360pri.sv ../rtl/tc0190fmc.sv ../rtl/tc0170abt.sv
-HDL_SRC += ../rtl/ram.sv ../rtl/jtframe_frac_cen.v ../rtl/memory_stream.sv ../rtl/savestates.sv ../rtl/ddram.sv
+HDL_SRC += ../rtl/system_consts.sv ../rtl/rom_cache.sv
+HDL_SRC += ../rtl/TaitoZ.sv ../rtl/video_timing.sv ../rtl/game_board_config.sv ../rtl/address_translator.sv
+HDL_SRC += ../rtl/tc0100scn.sv ../rtl/tc0150rod.sv ../rtl/tc0370mso.sv ../rtl/sprite_draw.sv ../rtl/tc0170abt.sv ../rtl/tc0220ioc.sv ../rtl/tc0140syt.sv ../rtl/tc0110pr.sv ../rtl/tc0260dar.sv
+HDL_SRC += ../rtl/ram.sv ../rtl/jtframe_frac_cen.v ../rtl/memory_stream.sv ../rtl/savestates.sv ../rtl/savestate_m68k.sv ../rtl/ddram.sv
 HDL_SRC += ../rtl/audio_mix.sv ../sys/iir_filter.v
 HDL_SRC += ../rtl/rom_loader.sv
 HDL_SRC += sim_top.sv
@@ -94,7 +87,7 @@ $(VERILATED_DIR)/TaitoZ.mk: $(HDL_SRC) $(HDL_GEN) Makefile
 	$(VERILATOR) $(VERILATOR_ARGS) -o TaitoZ --prefix TaitoZ --top sim_top $(HDL_SRC)
 
 $(VERILATED_DIR)/TaitoZ__ALL.a: $(VERILATED_DIR)/TaitoZ.mk $(HDL_SRC) $(HDL_GEN)
-	$(MAKE) -C $(VERILATED_DIR) -f TaitoZ.mk
+	$(MAKE) -C $(VERILATED_DIR) -f TaitoZ.mk OPT_FAST=-O3 OPT_GLOBAL=-O2
 
 $(OBJ_DIR)/%.o: %.cpp
 	@mkdir -p $(dir $@)

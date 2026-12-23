@@ -1,4 +1,4 @@
-module TC0140SYT(
+module TC0140SYT #(parameter SS_IDX=-1) (
     input             clk,
     input             ce_12m,
     input             ce_4m,
@@ -51,7 +51,12 @@ module TC0140SYT(
     output reg [26:0] sdr_address,
     input      [15:0] sdr_data,
     output reg        sdr_req,
-    input             sdr_ack
+    input             sdr_ack,
+
+    // While a state is restored the other chips change one after the other, and what they have on the bus
+    // means nothing. This stops everything here.
+    input             ss_hold,
+    ssbus_if.slave    ssbus
 );
 
 reg [2:0] rom_bank;
@@ -78,12 +83,36 @@ wire master_access = ~MCSn;
 reg prev_slave_access;
 reg prev_master_access;
 
+// ROM data for the YM2610
+reg [15:0] cha_data, chb_data;
+reg [23:0] cha_addr, chb_addr;
+reg cha_oe_n, chb_oe_n;
+
+localparam SS_BITS = 3 + 4 + 4 + 4 + 1 + 1 + 16 + 16 + 4 + 1 + 16 + 16 + 24 + 24 + 1 + 1;
+wire [SS_BITS-1:0] ss_regs;
+wire ss_regs_wr;
+auto_save_adaptor #(.N_BITS(SS_BITS), .SS_IDX(SS_IDX)) regs_ss(
+    .clk, .ssbus,
+    .bits_in({ rom_bank, slave_idx, master_idx, status_reg, reset_reg, nmi_enabled, slave_data, master_data,
+               Dout, prev_slave_access, cha_data, chb_data, cha_addr, chb_addr, cha_oe_n, chb_oe_n }),
+    .bits_out(ss_regs), .bits_wr(ss_regs_wr)
+);
+
+wire [81:0] ss_rom_regs = ss_regs[81:0];
+
 always_ff @(posedge clk) begin
     prev_slave_access <= slave_access;
     prev_master_access <= master_access;
     if (~RESn) begin
         rom_bank <= 3'b000;
         status_reg <= 0;
+    end else if (ss_hold) begin
+        if (ss_regs_wr) begin
+            { rom_bank, slave_idx, master_idx, status_reg, reset_reg, nmi_enabled, slave_data, master_data,
+              Dout } <= ss_regs[SS_BITS-1:83];
+        end
+        prev_slave_access <= ss_regs_wr ? ss_regs[82] : prev_slave_access;
+        prev_master_access <= 0;
     end else begin
         if (slave_access & ~prev_slave_access) begin
             if (~WRn) begin
@@ -225,22 +254,21 @@ end
 
 // ROM interface
 
-reg [15:0] cha_data, chb_data;
-reg [23:0] cha_addr, chb_addr;
 reg cha_request_pending = 0;
 reg chb_request_pending = 0;
-reg cha_oe_n, chb_oe_n;
 reg [1:0] request_active = 0;
 
-wire cha_oe_edge = ~YAOEn & cha_oe_n;
-wire chb_oe_edge = ~YBOEn & chb_oe_n;
+wire cha_oe_edge = ~YAOEn & cha_oe_n & ~ss_hold;
+wire chb_oe_edge = ~YBOEn & chb_oe_n & ~ss_hold;
 
 assign YAD = cha_addr[0] ? cha_data[15:8] : cha_data[7:0];
 assign YBD = chb_addr[0] ? chb_data[15:8] : chb_data[7:0];
 
 always_ff @(posedge clk) begin
-    cha_oe_n <= YAOEn;
-    chb_oe_n <= YBOEn;
+    if (~ss_hold) begin
+        cha_oe_n <= YAOEn;
+        chb_oe_n <= YBOEn;
+    end
 
     if (cha_oe_edge) begin
         cha_addr <= YAA;
@@ -278,6 +306,9 @@ always_ff @(posedge clk) begin
             end
         end
     end
+
+    // The sound is stopped, there are no requests
+    if (ss_regs_wr) { cha_data, chb_data, cha_addr, chb_addr, cha_oe_n, chb_oe_n } <= ss_rom_regs;
 end
 
 endmodule

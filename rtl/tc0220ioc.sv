@@ -1,4 +1,4 @@
-module TC0220IOC(
+module TC0220IOC #(parameter SS_IDX=-1) (
     input clk,
 
     input             RES_CLK_IN,
@@ -24,7 +24,9 @@ module TC0220IOC(
     input             rotary_inc,
     input             rotary_abs,
     input       [7:0] rotary_a,
-    input       [7:0] rotary_b
+    input       [7:0] rotary_b,
+
+    ssbus_if.slave    ssbus
 );
 
 // TODO reset, watchdog
@@ -36,6 +38,15 @@ reg zero_a, zero_b, zero_a_prev, zero_b_prev;
 wire zero_a_edge = zero_a & ~zero_a_prev;
 wire zero_b_edge = zero_b & ~zero_b_prev;
 reg [15:0] paddle_a, paddle_b;
+
+wire [37:0] ss_regs;
+wire ss_regs_wr;
+auto_save_adaptor #(.N_BITS(38), .SS_IDX(SS_IDX)) regs_ss(
+    .clk, .ssbus,
+    .bits_in({ zero_b, zero_a, COINMETER_B, COINMETER_A, COIN_LOCK_B, COIN_LOCK_A, paddle_b, paddle_a }),
+    .bits_out(ss_regs), .bits_wr(ss_regs_wr)
+);
+
 always_ff @(posedge clk) begin
     zero_a_prev <= zero_a;
     zero_b_prev <= zero_b;
@@ -77,6 +88,13 @@ always_ff @(posedge clk) begin
                 default: begin end
             endcase
         end
+    end
+
+    if (ss_regs_wr) begin
+        { zero_b, zero_a, COINMETER_B, COINMETER_A, COIN_LOCK_B, COIN_LOCK_A, paddle_b, paddle_a } <= ss_regs;
+        // It is not a new edge
+        zero_a_prev <= ss_regs[36];
+        zero_b_prev <= ss_regs[37];
     end
 end
 

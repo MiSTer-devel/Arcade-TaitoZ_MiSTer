@@ -1,8 +1,10 @@
+// 424 x 262 pixels with 320 x 240 on the screen, a pixel is 8 clk. On an S.C.I. board HSYNC is 16 pixels
+// and VSYNC 4 lines, 4 lines after the picture. Where HSYNC is was not measured against the picture.
 module video_timing(
     input clk,
     input ce_13m,
 
-    input sync_fix,
+    input lines_224,    // Without the first and last 8 lines
 
     output ce_pixel,
 
@@ -17,17 +19,17 @@ module video_timing(
 
 wire [8:0] H_START = 0;
 wire [8:0] H_END = 424 - 1;
-wire [8:0] HS_START = 340;
-wire [8:0] HS_END = sync_fix ? (380 - 1) : (404 - 1);
+wire [8:0] HS_START = 368;
+wire [8:0] HS_END = 384 - 1;
 wire [8:0] HB_START = 320;
 wire [8:0] HB_END = H_END;
 
 wire [8:0] V_START = 0;
 wire [8:0] V_END = 262 - 1;
-wire [8:0] VS_START = 240;
-wire [8:0] VS_END = 246 - 1;
-wire [8:0] VB_START = 224;
-wire [8:0] VB_END = V_END;
+wire [8:0] VS_START = 244;
+wire [8:0] VS_END = 248 - 1;
+wire [8:0] VB_START = lines_224 ? 9'd232 : 9'd240;
+wire [8:0] VB_END = 7;    // Only with 224 lines, it is V_END with 240
 
 reg ce_div;
 
@@ -50,7 +52,7 @@ always_ff @(posedge clk) begin
         hsync <= (hcnt >= HS_START && hcnt <= HS_END);
         hblank <= (hcnt >= HB_START && hcnt <= HB_END);
         vsync <= (vcnt >= VS_START && vcnt <= VS_END);
-        vblank <= (vcnt >= VB_START && vcnt <= VB_END);
+        vblank <= (vcnt >= VB_START || (lines_224 && vcnt <= VB_END));
     end
 end
 

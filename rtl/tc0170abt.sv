@@ -21,7 +21,8 @@
 // be ORed together. On the real chip it is high then.
 
 module TC0170ABT #(
-    parameter SUB_DTACK_LATE = 1
+    parameter SUB_DTACK_LATE = 1,
+    parameter WIDTHAD = 13  // The chip has 13
 ) (
     input             clk,
     input             ce_cpu,
@@ -29,7 +30,7 @@ module TC0170ABT #(
 
     // Main CPU
     input             MCSn,     // Pin 94
-    input      [12:0] MA,
+    input      [WIDTHAD-1:0] MA,
     input      [15:0] MDin,
     output     [15:0] MDout,
     input             MRWn,
@@ -39,7 +40,7 @@ module TC0170ABT #(
 
     // Sub CPU
     input             SCSn,     // Pin 95
-    input      [12:0] SA,
+    input      [WIDTHAD-1:0] SA,
     input      [15:0] SDin,
     output     [15:0] SDout,
     input             SRWn,
@@ -48,7 +49,7 @@ module TC0170ABT #(
     output            SDTACKn,  // Pin 18
 
     // RAM interface. The RAM is synchronous to clk, RDin is valid one clk after RA
-    output     [12:0] RA,
+    output     [WIDTHAD-1:0] RA,
     input      [15:0] RDin,
     output     [15:0] RDout,
     output            RWELn,

@@ -9,7 +9,6 @@
 #include "TaitoZ.h"
 #include "TaitoZ___024root.h"
 #include "imgui_wrap.h"
-#include "tc0200obj.h"
 #include "file_search.h"
 #include "sim_sdram.h"
 #include "sim_ddr.h"
@@ -25,20 +24,68 @@
 
 SimState *state_manager = nullptr;
 
-uint32_t dipswitch_a = 0;
+// Set bits are switches that are on. Switch A:1 selects the upright cabinet, the other one needs a
+// motor board
+uint32_t dipswitch_a = 1;
 uint32_t dipswitch_b = 0;
 
 // Access simulation state via global SimCore instance
 
-struct SimDebug
+// Joystick 1 in bits 9-0, start in 19-16 and coins in 27-24. Left and right turn the steering wheel
+static void set_buttons(uint32_t buttons)
 {
-    uint32_t modified;
-    uint32_t zoom;
-    uint32_t dy;
-    uint32_t y;
-};
+    gSimCore.mTop->joystick_p1 = buttons & 0x3ff;
+    gSimCore.mTop->start = (buttons >> 16) & 0xf;
+    gSimCore.mTop->coin = (buttons >> 24) & 0xf;
+    gSimCore.mTop->analog_p1 = (buttons & BTN_LEFT) ? 0xc0 : (buttons & BTN_RIGHT) ? 0x40 : 0;
+}
 
-SimDebug *sim_debug_data = nullptr;
+// Files are in the order that the CPU sees
+static bool transfer_memory(const std::string &name, const std::string &filename, bool load)
+{
+    static const struct
+    {
+        const char *name;
+        MemoryRegion region;
+    } regions[] = {
+        {"work", MemoryRegion::WORK},   {"sub_work", MemoryRegion::SUB_WORK}, {"shared", MemoryRegion::SHARED},
+        {"road", MemoryRegion::ROAD},   {"color", MemoryRegion::COLOR},       {"obj", MemoryRegion::OBJ},
+        {"screen", MemoryRegion::SCN_0}, {"sound", MemoryRegion::SOUND},
+    };
+
+    for (const auto &it : regions)
+    {
+        if (name != it.name)
+            continue;
+
+        MemoryInterface &memory = gSimCore.Memory(it.region);
+        std::vector<uint8_t> data(memory.GetSize());
+
+        FILE *fp = fopen(filename.c_str(), load ? "rb" : "wb");
+        if (!fp)
+            return false;
+
+        size_t count;
+        if (load)
+        {
+            count = fread(data.data(), 1, data.size(), fp);
+            memory.Write(0, count, data.data());
+
+            // The TC0150ROD keeps its control word, which is the last word of the RAM, when it is written
+            if (it.region == MemoryRegion::ROAD && count == data.size())
+                G_TAITOZ_SIGNAL(tc0150rod, ctrl) = (data[count - 2] << 8) | data[count - 1];
+        }
+        else
+        {
+            memory.Read(0, data.size(), data.data());
+            count = fwrite(data.data(), 1, data.size(), fp);
+        }
+        fclose(fp);
+        return count > 0;
+    }
+
+    return false;
+}
 
 int main(int argc, char **argv)
 {
@@ -77,27 +124,30 @@ int main(int argc, char **argv)
 
     g_fs.addSearchPath(".");
 
-    sim_debug_data = (SimDebug *)(gSimCore.mSDRAM->mData + 0x80000);
-
     gSimCore.mTop->ss_do_save = 0;
     gSimCore.mTop->ss_do_restore = 0;
     gSimCore.mTop->obj_debug_idx = -1;
 
     gSimCore.mTop->joystick_p1 = 0;
     gSimCore.mTop->joystick_p2 = 0;
+    gSimCore.mTop->analog_abs = 1;
+    gSimCore.mTop->dswa = dipswitch_a;
+    gSimCore.mTop->dswb = dipswitch_b;
 
-    state_manager = new SimState(gSimCore.mTop, gSimCore.mDDRMemory.get(), 0x3E000000, 512 * 1024);
+    std::string rom_path;
+
+    state_manager = new SimState(gSimCore.mTop, gSimCore.mDDRMemory.get(), 0x3E000000, 1024 * 1024);
 
     if (!command_queue.is_headless())
     {
-        gSimCore.mVideo->init(320, 224, imgui_get_renderer());
+        gSimCore.mVideo->init(320, 240, imgui_get_renderer());
 
         gSimCore.mGfxCache->Init(imgui_get_renderer(), gSimCore.Memory(MemoryRegion::COLOR));
     }
     else
     {
         // Minimal init for headless mode
-        gSimCore.mVideo->init(320, 224, nullptr);
+        gSimCore.mVideo->init(320, 240, nullptr);
     }
 
     Verilated::traceEverOn(true);
@@ -204,7 +254,7 @@ int main(int argc, char **argv)
                     game_t game = game_find(cmd.filename.c_str());
                     if (game != GAME_INVALID)
                     {
-                        if (game_init(game))
+                        if (game_init(game, rom_path.c_str()))
                         {
                             state_manager->set_game_name(cmd.filename.c_str());
                             if (!command_queue.is_headless())
@@ -271,6 +321,28 @@ int main(int argc, char **argv)
                 command_queue.pop();
                 break;
 
+            case CommandType::SET_ROM_PATH:
+                rom_path = cmd.filename;
+                command_queue.pop();
+                break;
+
+            case CommandType::SET_BUTTONS:
+                set_buttons(cmd.count);
+                command_queue.pop();
+                break;
+
+            case CommandType::LOAD_MEMORY:
+            case CommandType::SAVE_MEMORY:
+            {
+                const size_t colon = cmd.filename.find(':');
+                const std::string region = cmd.filename.substr(0, colon);
+                const std::string filename = cmd.filename.substr(colon + 1);
+                if (!transfer_memory(region, filename, cmd.type == CommandType::LOAD_MEMORY))
+                    printf("Failed to transfer memory %s with %s\n", region.c_str(), filename.c_str());
+                command_queue.pop();
+                break;
+            }
+
             case CommandType::EXIT:
                 if (command_queue.is_verbose())
                     printf("Exiting...\n");
@@ -311,8 +383,7 @@ int main(int argc, char **argv)
             gSimCore.mTop->dswb = dipswitch_b & 0xff;
             gSimCore.mTop->pause = gSimCore.mSystemPause;
 
-            gSimCore.mTop->joystick_p1 = imgui_get_buttons() & 0xffff;
-            gSimCore.mTop->start = (imgui_get_buttons() >> 16) & 0xffff;
+            set_buttons(imgui_get_buttons());
 
             if (gSimCore.mSimulationRun || gSimCore.mSimulationStep)
             {

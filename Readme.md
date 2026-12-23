@@ -1,43 +1,49 @@
 # Taito Z System MiSTer Core
 
-This is an FPGA implementation of the Taito Z arcade system for the MiSTer platform. The Taito Z system was used for arcade games from the late 1980s to early 1990s and featured advanced graphics capabilities including sprite scaling, multiple scroll layers, rotation, zoom and ADPCM sample playback.
+This is an FPGA implementation of the Taito Z arcade system for the MiSTer platform. The Taito Z system was used for arcade games from the late 1980s to early 1990s, most of them driving games. It has two 68000 CPUs, and features a road layer, large zoomed sprites, multiple scroll layers and ADPCM sample playback.
 
-The [F1](https://www.system16.com/hardware.php?id=662) and [F2](https://www.system16.com/hardware.php?id=661) System 16 pages both cover this hardware. It's unclear what the distinction is between them or where the naming comes from since the PCBs do not contain any markings with either name.
+It is work in progress. Sprites only work on the boards with a TC0370MSO: S.C.I., Battle Shark, Double Axle and Racing Beat. The others have different sprite chips.
 
-## Supported Games
+## Games
 
-The following games are currently supported by this core:
+The hardware is different for each game. What is different is selected by the first byte of the MRA, see `rtl/game_board_config.sv`.
 
-### Fully Implemented
-- **Cameltry** (1989) - Unique ball-rolling puzzle game with rotatable mazes
-- **Dino Rex** (1992) - Prehistoric fighting game with large dinosaur sprites
-- **Don Doko Don** (1989) - Platform action game featuring hammer-wielding characters
-- **Thunder Fox** (1990) - Side scrolling run and gun
-- **Drift Out** (1991) - Rally racing game with overhead perspective
-- **Final Blow** (1989) - Boxing game with detailed fighter animations
-- **Growl** (1990) - Beat-em-up action game set in an African safari
-- **Gun Frontier** (1990) - Vertical scrolling shoot-em-up
-- **Liquid Kids** (1990) - Platform game featuring water-based gameplay mechanics
-- **Mega Blast** (1989) - Space shooter with scaling sprite effects
-- **The Ninja Kids** (1990) - Action platformer with ninja characters
-- **PuLiRuLa** (1991) - Quirky action game with magical transformations
-- **Solitary Fighter** (1991) - One-on-one fighting game
-- **Super Space Invaders '91** (1990) - Enhanced remake of the classic Space Invaders
+| Game | Status |
+|------|--------|
+| **Special Criminal Investigation** (1989) | Starts stage 1. Has an MRA |
+| **Continental Circus** (1987) | Boots, but does not have its own buttons yet |
+| **Chase H.Q.** (1988) | Boots, but does not have its own buttons yet |
+| **Enforce** (1988) | Boots, but does not have its own buttons yet |
+| **Battle Shark** (1989) | Boots, needs an ADC |
+| **Night Striker** (1989) | Boots, needs an ADC |
+| **Aqua Jack** (1990) | Boots, but does not have its own buttons yet |
+| **Space Gun** (1990) | Stops at its EEPROM check, also needs an ADC |
+| **Double Axle** (1991) | Black screen, needs a TC0480SCP |
+| **Racing Beat** (1991) | Black screen, needs a TC0480SCP |
+
+### MRAs
+
+`make releases` writes the MRAs to `releases`, for the games in `util/mame2mra.toml` that are not commented out. The simulator can use them too:
+
+    cd sim && make && ./sim "../releases/Special Criminal Investigation (World set 1).mra"
+
+### Save States
+
+Save states have the registers of both 68000s and of the chips, and all the RAM. The core stops at the first line after the picture, copies everything to DDR, and continues there. The 68000s save their own registers, with a level 7 interrupt (`rtl/savestate_m68k.sv`). The screen is black while the RAM is copied. The sprite frame buffers are saved too, they are most of the size.
 
 ## System Components
 
 ### CPU Architecture
-- **Main CPU**: Motorola 68000 running at 12MHz
-- **Audio CPU**: Zilog Z80 for sound processing
+- **Main and sub CPU**: Two Motorola 68000 running at 12MHz
+- **Audio CPU**: Zilog Z80 for sound processing. Battle Shark and Space Gun do not have one
 - **Sound Chips**: Yamaha YM2610 (OPNB) for FM synthesis and ADPCM playback
 
 ### Graphics Subsystem
 - **TC0100SCN**: Tilemapping
-- **TC0200OBJ**: Sprite rendering with scaling capabilities
-- **TC0110PCR**: Two input priority and palette
-- **TC0360PRI**: Three input priority mixer with blending support
-- **TC0260DAR**: Palette and DAC
-- **TC0430GRW**: Tilemapping with rotation and scaling
+- **TC0150ROD**: Road
+- **TC0370MSO**: Reads the sprite list. `sprite_draw.sv` does the work of the TC0300FLA, TC0270MOD and TC0380BSH, with the frame buffers in DDR
+- **TC0110PCR** or **TC0260DAR**: Palette
+- **TC0170ABT**: Shares RAM between the two CPUs
 
 ### Audio Processing
 - **TC0140SYT**: Sound communication interface between CPUs
@@ -47,7 +53,7 @@ The following games are currently supported by this core:
 
 Many people, knowingly or not, contributed to this work.
 
-- MAME project and all those who contributed to the F2 driver: David Graves, Bryan McPhail, Brad Oliver, Andrew Prime, Brian Troha, Nicola Salmoria
+- MAME project and all those who contributed to the Taito Z and F2 drivers: David Graves, Bryan McPhail, Brad Oliver, Andrew Prime, Brian Troha, Nicola Salmoria
 - @sorgelig, for developing and maintaining MiSTer.
 - @jotego, for the YM2610 implementation, various utility modules and lots of examples of 68000 usage.
 - @ArtemioUrbina, for their support building MDfourier tests.

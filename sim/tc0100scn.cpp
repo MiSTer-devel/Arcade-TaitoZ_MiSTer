@@ -1,7 +1,6 @@
 #include <SDL.h>
 
 #include "imgui_wrap.h"
-#include "tc0480scp.h"
 #include "sim_core.h"
 #include "sim_hierarchy.h"
 

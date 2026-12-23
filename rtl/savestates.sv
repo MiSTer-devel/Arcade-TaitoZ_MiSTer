@@ -91,6 +91,7 @@ end
 
 endmodule
 
+// Saves some registers. bits_wr is high for one clk when all of bits_out was restored.
 module auto_save_adaptor #(parameter N_BITS=16, SS_IDX=-1)(
     input clk,
 
@@ -98,18 +99,18 @@ module auto_save_adaptor #(parameter N_BITS=16, SS_IDX=-1)(
 
     input [N_BITS-1:0] bits_in,
     output [N_BITS-1:0] bits_out,
-    output bits_wr
+    output reg bits_wr
 );
+
+localparam N_WORDS = (N_BITS + 15) / 16;
 
 reg [(N_WORDS * 16) - 1:0] storage;
 reg [(N_WORDS * 16) - 1:0] storage1;
 
 assign bits_out = storage[N_BITS-1:0];
 
-localparam N_WORDS = (N_BITS + 15) / 16;
-
 always @(posedge clk) begin
-    storage1[N_BITS-1:0] <= bits_in;
+    storage1 <= (N_WORDS * 16)'(bits_in);
     bits_wr <= 0;
     ssbus.setup(SS_IDX, N_WORDS + 1, 1); // FIXME do 64-bit writes once verified
 

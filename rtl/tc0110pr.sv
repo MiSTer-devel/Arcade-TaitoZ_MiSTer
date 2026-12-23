@@ -1,4 +1,6 @@
-module TC0110PR(
+// The TC0110PCR has 4096 colors. On F2 boards bit 0 of its address register was not used, on Taito Z it is
+// the lowest bit of the color.
+module TC0110PR #(parameter SS_IDX=-1) (
     input clk,
     input ce_pixel,
 
@@ -26,7 +28,9 @@ module TC0110PR(
     input [15:0] CDin,
     output [15:0] CDout,
     output reg WELn,
-    output reg WEHn
+    output reg WEHn,
+
+    ssbus_if.slave ssbus
 );
 
 reg cpu_mode = 0;
@@ -39,6 +43,12 @@ reg prev_sce_n;
 assign CDout = Din;
 assign CA = cpu_mode ? cpu_addr : color_addr;
 assign DACKn = SCEn ? 0 : dtack_n;
+
+wire [13:0] ss_regs;
+wire ss_regs_wr;
+auto_save_adaptor #(.N_BITS(14), .SS_IDX(SS_IDX)) regs_ss(
+    .clk, .ssbus, .bits_in({ cpu_mode, cpu_addr }), .bits_out(ss_regs), .bits_wr(ss_regs_wr)
+);
 
 always_ff @(posedge clk) begin
     prev_sce_n <= SCEn;
@@ -97,12 +107,14 @@ always_ff @(posedge clk) begin
 
     if (ce_pixel) begin
         if (~SC[14])
-            color_addr <= {SC[11:0], 1'b0};
+            color_addr <= {1'b0, SC[11:0]};
         else if (|OB[5:0])
-            color_addr <= {OB[11:0], 1'b0};
+            color_addr <= {1'b0, OB[11:0]};
         else
-            color_addr <= {SC[11:0], 1'b0};
+            color_addr <= {1'b0, SC[11:0]};
     end
+
+    if (ss_regs_wr) { cpu_mode, cpu_addr } <= ss_regs;
 end
 
 endmodule

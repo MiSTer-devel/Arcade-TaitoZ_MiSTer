@@ -215,38 +215,6 @@ void ui_draw()
     ImGui::End();
 }
 
-class OffsetsWindow : public Window
-{
-  public:
-    OffsetsWindow() : Window("Layer Offsets")
-    {
-    }
-
-    void Init() {};
-    void Input(const char *label, uint16_t *h, uint16_t *v)
-    {
-        int vals[2] = {*h, *v};
-        int step = 1;
-        int fast_step = 10;
-
-        ImGui::InputScalarN(label, ImGuiDataType_S32, vals, 2, &step, &fast_step, "%d", ImGuiInputTextFlags_None);
-
-        *h = vals[0] & 0x1ff;
-        *v = vals[1] & 0x1ff;
-    }
-
-    void Draw()
-    {
-        Input("SCN0", &G_TAITOZ_SIGNAL(cfg_hofs_100scn0), &G_TAITOZ_SIGNAL(cfg_vofs_100scn0));
-        Input("OBJ", &G_TAITOZ_SIGNAL(cfg_hofs_200obj), &G_TAITOZ_SIGNAL(cfg_vofs_200obj));
-        Input("SCN1", &G_TAITOZ_SIGNAL(cfg_hofs_100scn1), &G_TAITOZ_SIGNAL(cfg_vofs_100scn1));
-        Input("SCP", &G_TAITOZ_SIGNAL(cfg_hofs_480scp), &G_TAITOZ_SIGNAL(cfg_vofs_480scp));
-        Input("GRW", &G_TAITOZ_SIGNAL(cfg_hofs_430grw), &G_TAITOZ_SIGNAL(cfg_vofs_430grw));
-    }
-};
-
-OffsetsWindow s_OffsetsWindow;
-
 class DipswitchWindow : public Window
 {
   public:
@@ -317,9 +285,10 @@ class ROMWindow : public Window
     {
         mTabs.clear();
         mTabs.emplace_back("CPU", gSimCore.Memory(MemoryRegion::CPU_ROM));
+        mTabs.emplace_back("Sub CPU", gSimCore.Memory(MemoryRegion::SUB_ROM));
         mTabs.emplace_back("Sound", gSimCore.Memory(MemoryRegion::SOUND_ROM));
         mTabs.emplace_back("SCN0", gSimCore.Memory(MemoryRegion::SCN0_ROM));
-        mTabs.emplace_back("SCN1", gSimCore.Memory(MemoryRegion::SCN1_ROM));
+        mTabs.emplace_back("Road", gSimCore.Memory(MemoryRegion::ROAD_ROM));
         mTabs.emplace_back("OBJ", gSimCore.Memory(MemoryRegion::OBJ_ROM));
     }
 
@@ -365,12 +334,12 @@ class RAMWindow : public Window
     {
         mTabs.clear();
         mTabs.emplace_back("Work", gSimCore.Memory(MemoryRegion::WORK));
+        mTabs.emplace_back("Sub Work", gSimCore.Memory(MemoryRegion::SUB_WORK));
+        mTabs.emplace_back("Shared", gSimCore.Memory(MemoryRegion::SHARED));
+        mTabs.emplace_back("Road", gSimCore.Memory(MemoryRegion::ROAD));
         mTabs.emplace_back("Screen", gSimCore.Memory(MemoryRegion::SCN_0));
-        mTabs.emplace_back("Screen Mux", gSimCore.Memory(MemoryRegion::SCN_MUX));
         mTabs.emplace_back("Color", gSimCore.Memory(MemoryRegion::COLOR));
-        mTabs.emplace_back("Pivot", gSimCore.Memory(MemoryRegion::PIVOT));
         mTabs.emplace_back("OBJ", gSimCore.Memory(MemoryRegion::OBJ));
-        mTabs.emplace_back("OBJ Extension", gSimCore.Memory(MemoryRegion::OBJ_EXT));
         mTabs.emplace_back("Sound", gSimCore.Memory(MemoryRegion::SOUND));
     }
 

@@ -45,10 +45,6 @@ void level5_handler()
 #if HAS_TC0220IOC
     TC0220IOC->watchdog = 0;
 #endif
-
-#if GAME_DEADCONX
-    *(volatile uint16_t *)0x800000 = 0;
-#endif
 }
 
 void level6_handler()

@@ -227,7 +227,7 @@ bool MRALoader::load(const std::string &mraPath, std::vector<uint8_t> &romData, 
         {
             // Handle interleaved parts
             int outputWidth = child.attribute("output").as_int(8);
-            if (outputWidth != 8 && outputWidth != 16 && outputWidth != 32)
+            if (outputWidth != 8 && outputWidth != 16 && outputWidth != 32 && outputWidth != 64)
             {
                 m_lastError = "Invalid interleave output width: " + std::to_string(outputWidth);
                 g_fs.restoreSearchPaths(savedPaths);
@@ -348,43 +348,26 @@ bool MRALoader::load(const std::string &mraPath, std::vector<uint8_t> &romData, 
                 }
                 else
                 {
-                    // Parse map string to determine byte placement
-                    // For 16-bit: "10" means high byte, "01" means low byte
-                    // For 32-bit: "1200" means bytes 0,1 and "0012" means bytes 2,3
-
-                    if (mapStr.length() == bytesPerUnit)
+                    // The last digit is the first byte of the output. The digits that are not 0 take the bytes
+                    // of the part in turn, starting from the last one. If there are several next to each other
+                    // then they say in what order: "21" keeps it and "12" swaps the bytes.
+                    int len = mapStr.length();
+                    int first = -1;
+                    int gaps = 0;
+                    for (int i = 0; i < len && i < bytesPerUnit; i++)
                     {
-                        // Multi-byte pattern: each position corresponds to a byte lane
-                        // Look for positions where this part's data should go
-                        for (size_t i = 0; i < mapStr.length(); i++)
+                        int digit = mapStr[len - 1 - i] - '0';
+                        if (digit > 0)
                         {
-                            char c = mapStr[i];
-                            // For patterns like "1200", part 0 data goes where we see '1' or '2'
-                            // For patterns like "0012", part 1 data goes where we see '1' or '2'
-                            if ((c == '1') || (c == '2'))
-                            {
-                                int slot = mapStr.length() - 1 - i;
-                                if (slot >= 0 && slot < bytesPerUnit)
-                                {
-                                    targetSlots.push_back(slot);
-                                }
-                            }
+                            if (first < 0)
+                                first = i;
+                            int slot = first + digit - 1 + gaps;
+                            if (slot < bytesPerUnit)
+                                targetSlots.push_back(slot);
                         }
-                    }
-                    else
-                    {
-                        // Legacy binary pattern: look for '1' positions
-                        for (size_t i = 0; i < mapStr.length(); i++)
+                        else if (first >= 0)
                         {
-                            char c = mapStr[i];
-                            if (c == '1')
-                            {
-                                int slot = mapStr.length() - 1 - i;
-                                if (slot >= 0 && slot < bytesPerUnit)
-                                {
-                                    targetSlots.push_back(slot);
-                                }
-                            }
+                            gaps++;
                         }
                     }
                 }

@@ -3,7 +3,7 @@
 - [ ] Cheats
 - [x] MRA generation
 
-- [ ] Expand address mapping to 12-bits
+- [x] Expand address mapping to 12-bits
 
 - [x] CPU SDR cache
 - [x] Clock enable catchup for CPU
@@ -20,26 +20,23 @@
 - [x] Screen flip
 - [x] Screen alignment
 - [x] Sprite zoom
-- [ ] Parallax in finalb
 - [x] 260DAR support
 - [x] 360PRI support
 - [ ] 260DAR DTACK behavior
 - [ ] 360PRI blend modes
 - [x] Sprite buffer banking
 - [x] Sprite disable flag
-- [ ] Unk1 usage in dinorex
-- [ ] Sprite position latch behavior
-- [ ] Liquid Kids intro alignment
 - [x] Screen edge behavior
 - [x] CRT adjust
-- [ ] Verify sprite zoom
+- [x] Verify sprite zoom
+- [ ] Sprites of the boards without a TC0370MSO
 - [x] TC0430GRW
 - [ ] TC0100SCN Colscroll
 - [x] TC0100SCN Ordering
 - [ ] TC0480SCP
 - [x] TE7750
 - [x] Move testbed into main repo
-- [ ] Save state support for IO chips
+- [x] Save state support for IO chips
 
 - [x] Audio ROM support in testbed
 - [x] Port z80 asm for mdfourier

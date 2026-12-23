@@ -48,7 +48,7 @@ rbf: $(OUTDIR)/$(CONFIG).rbf
 sim:
 	$(MAKE) -j8 -C sim sim
 
-sim/run: sim/deadconx
+sim/run: sim/sci
 
 sim/%_test:
 	$(MAKE) -j8 -C testroms TARGET=$*_test
@@ -85,7 +85,7 @@ releases_clean:
 
 releases:
 	$(PYTHON) util/mame2mra.py --generate --all-machines --output releases --config util/mame2mra.toml util/mame.xml
-	patch -E -d releases -l -p1 -r - < releases.patch
+	if [ -s releases.patch ]; then patch -E -d releases -l -p1 -r - < releases.patch; fi
 
 releases.patch:
 	diff -ruN -x "*.rbf" -x ".DS_Store" releases_clean releases > releases.patch || true

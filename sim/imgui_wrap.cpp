@@ -8,12 +8,6 @@
 SDL_Window *sdl_window;
 SDL_Renderer *sdl_renderer;
 
-#define BTN_RIGHT 0x0001
-#define BTN_LEFT 0x0002
-#define BTN_DOWN 0x0004
-#define BTN_UP 0x0008
-#define BTN_BTN1 0x0010
-#define BTN_START 0x00010000
 
 static uint32_t buttons;
 
