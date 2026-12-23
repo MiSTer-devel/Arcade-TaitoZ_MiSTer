@@ -601,6 +601,11 @@ function bit [7:0] sens(input [7:0] d);
     return analog_invert ? (r ? ~r : r) : r;
 endfunction
 
+// The noise around the center of a stick would move the sight
+function bit [7:0] stick(input [7:0] d);
+    return ($signed(d) < 8'sd8 && $signed(d) > -8'sd8) ? 8'd0 : d;
+endfunction
+
 always_ff @(posedge clk_sys) begin
     prev_spinner <= { spinner_p2[8], spinner_p1[8] };
     analog_p1 <= 0;
@@ -665,6 +670,9 @@ TaitoZ TaitoZ(
     .analog_inc(analog_inc),
     .analog_p1(analog_p1),
     .analog_p2(analog_p2),
+
+    .stick_x(stick(analog_x_p1)),
+    .stick_y(stick(analog_y_p1)),
 
     .start({input_p4[BTN_START], input_p3[BTN_START], input_p2[BTN_START], input_p1[BTN_START]}),
     .coin(coin),

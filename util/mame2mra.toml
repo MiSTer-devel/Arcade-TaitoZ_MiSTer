@@ -17,7 +17,7 @@ user2 = { id = 9, crc = ["7245a6f6", "10728853", "643e8bfc"] }     # only these,
 #contcirc = "00 00"
 #chasehq = "01 00"
 #enforce = "02 00"
-#bshark = "03 00"
+bshark = "03 00"
 sci = "04 00"
 #nightstr = "05 00"
 #aquajack = "06 00"
@@ -28,6 +28,7 @@ sci = "04 00"
 [buttons]
 default.snes = "B,A,X,Y,Start,Select,L,R"
 default.game = "Btn1,Btn2,Btn3,Btn4,-,-,Start,Coin,Pause,SS"
+bshark = { snes = "B,A,Start,Select,L,R", game = "Fire,Warp,-,-,-,-,Start,Coin,Pause,SS" }
 sci = { snes = "B,A,X,Y,R,L,Start,Select", game = "Accelerator,Brake,Nitro,Gear,Gun,Center,Start,Coin,Pause,SS" }
 
 # The images of rtl/gear_indicator.sv for <rom index="1">, like the shifter in the layouts of MAME. 16x32 pixels,
@@ -114,6 +115,7 @@ high = """
 # Pretty machine names for directory organization
 # Used for _alternatives/_<PRETTY_NAME>/ subdirectories
 # Only parent machines need to be defined here
+bshark = "Battle Shark"
 sci = "Special Criminal Investigation"
 
 [abbreviations]

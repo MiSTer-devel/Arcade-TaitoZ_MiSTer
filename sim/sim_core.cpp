@@ -59,7 +59,7 @@ void SimCore::Init()
     SetMemory(MemoryRegion::SOUND, unique_memory_8b(sound_ram, 8 * 1024));
     SetMemory(MemoryRegion::SOUND_ROM, unique_memory_8b(sound_rom, 128 * 1024));
     SetMemory(MemoryRegion::CPU_ROM, std::make_unique<MemorySlice>(*mSDRAM, CPU_ROM_SDR_BASE, 512 * 1024));
-    SetMemory(MemoryRegion::SUB_ROM, std::make_unique<MemorySlice>(*mSDRAM, SUB_ROM_SDR_BASE, 128 * 1024));
+    SetMemory(MemoryRegion::SUB_ROM, std::make_unique<MemorySlice>(*mSDRAM, SUB_ROM_SDR_BASE, 512 * 1024));
     SetMemory(MemoryRegion::SCN0_ROM, std::make_unique<MemorySlice>(*mSDRAM, SCN0_ROM_SDR_BASE, 512 * 1024));
     SetMemory(MemoryRegion::ROAD_ROM, std::make_unique<MemorySlice>(*mSDRAM, ROAD_ROM_SDR_BASE, 512 * 1024));
     SetMemory(MemoryRegion::OBJ_ROM, std::make_unique<MemorySlice>(*mDDRMemory, OBJ_DATA_DDR_BASE, 6 * 1024 * 1024));

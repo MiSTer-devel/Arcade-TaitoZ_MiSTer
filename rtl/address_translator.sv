@@ -15,6 +15,8 @@ module address_translator(
     output logic        CTRLn,
     output logic        SOUNDn,
     output logic        YMn,
+    output logic        VOLUMEn,
+    output logic        ADCn,
     output logic        COLORn,
     output logic        SCREENn,
     output logic        OBJECTn,
@@ -37,6 +39,8 @@ always_comb begin
     CTRLn    = match_n(map.ctrl);
     SOUNDn   = match_n(map.sound);
     YMn      = match_n(map.ym);
+    VOLUMEn  = match_n(map.volume);
+    ADCn     = match_n(map.adc);
     COLORn   = match_n(map.color);
     SCREENn  = match_n(map.screen);
     OBJECTn  = match_n(map.obj);
@@ -44,7 +48,7 @@ always_comb begin
     ROADn    = match_n(map.road);
 
     decoded  = (active & map.open[cpu_word_addr[23:20]]) |
-               ~&{ WORKn, SHAREDn, IOn, CTRLn, SOUNDn, YMn, COLORn, SCREENn, OBJECTn, OBJCTRLn, ROADn };
+               ~&{ WORKn, SHAREDn, IOn, CTRLn, SOUNDn, YMn, VOLUMEn, ADCn, COLORn, SCREENn, OBJECTn, OBJCTRLn, ROADn };
 end
 
 endmodule

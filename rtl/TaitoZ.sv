@@ -4,9 +4,9 @@ import system_consts::*;
 // boards have different is selected with cfg, see game_board_config.sv. What the hardware does is in
 // docs/discoveries.md.
 //
-// Missing: the motor board of the moving cabinets. The other boards also need the TC0480SCP, ADC and EEPROM,
-// the TC0060DCA for the volume, their own buttons (the ones here are those of S.C.I.), and the sprite chips of
-// the boards that do not have a TC0370MSO.
+// Missing: the motor board of the moving cabinets. The boards other than S.C.I. and Battle Shark also need the
+// TC0480SCP and EEPROM, the TC0060DCA for the volume on the Z80, their own buttons, and the sprite chips of the
+// boards that do not have a TC0370MSO.
 
 module TaitoZ(
     input             clk,
@@ -34,6 +34,10 @@ module TaitoZ(
     input             analog_abs,
     input       [7:0] analog_p1,
     input       [7:0] analog_p2,
+
+    // An analog stick for the games with a sight, positive is right and down
+    input       [7:0] stick_x,
+    input       [7:0] stick_y,
 
     input       [7:0] dswa,
     input       [7:0] dswb,
@@ -385,7 +389,7 @@ wire [15:0] main_ss_data;
 
 wire main_as = ~cpu_as_n & ~cpu_iack & ~main_ss_sel;
 
-wire ROMn, WORKn, SHAREDn, MAIN_IOn, CTRLn, MAIN_SOUNDn, COLORn, SCREENn, OBJECTn, OBJCTRLn, MAIN_ROADn;
+wire ROMn, WORKn, SHAREDn, MAIN_IOn, CTRLn, MAIN_SOUNDn, ADCn, COLORn, SCREENn, OBJECTn, OBJCTRLn, MAIN_ROADn;
 wire main_decoded;
 
 address_translator main_address_translator(
@@ -394,8 +398,8 @@ address_translator main_address_translator(
     .rw(cpu_rw),
     .cpu_word_addr,
 
-    .ROMn, .WORKn, .SHAREDn, .IOn(MAIN_IOn), .CTRLn, .SOUNDn(MAIN_SOUNDn), .YMn(), .COLORn, .SCREENn,
-    .OBJECTn, .OBJCTRLn, .ROADn(MAIN_ROADn),
+    .ROMn, .WORKn, .SHAREDn, .IOn(MAIN_IOn), .CTRLn, .SOUNDn(MAIN_SOUNDn), .YMn(), .VOLUMEn(), .ADCn,
+    .COLORn, .SCREENn, .OBJECTn, .OBJCTRLn, .ROADn(MAIN_ROADn),
     .decoded(main_decoded)
 );
 
@@ -406,7 +410,7 @@ assign cpu_dtack_n = main_ss_sel ? main_ss_dtack_n :
                      (~MAIN_ROADn & rod_dtack_n);
 
 wire [15:0] rom_q, workram_q, shared_main_q, scn0_data_out, color_data_out, objram_q, rod_data_out;
-wire [7:0]  io_data_out;
+wire [7:0]  io_data_out, adc_data_out;
 wire [3:0]  syt_cpu_dout;
 
 always_comb begin
@@ -416,6 +420,7 @@ always_comb begin
                   ~SHAREDn ? shared_main_q :
                   ~MAIN_IOn    ? { 8'hff, io_data_out } :
                   ~MAIN_SOUNDn ? { 12'hfff, syt_cpu_dout } :
+                  ~ADCn    ? { 8'hff, adc_data_out } :
                   ~COLORn  ? color_data_out :
                   ~SCREENn ? scn0_data_out :
                   ~OBJECTn ? objram_q :
@@ -534,7 +539,7 @@ wire [15:0] sub_ss_data;
 
 wire sub_as = ~sub_as_n & ~sub_iack & ~sub_ss_sel;
 
-wire SUB_ROMn, SUB_WORKn, SUB_SHAREDn, SUB_IOn, SUB_SOUNDn, SUB_YMn, SUB_ROADn;
+wire SUB_ROMn, SUB_WORKn, SUB_SHAREDn, SUB_IOn, SUB_SOUNDn, SUB_YMn, SUB_VOLUMEn, SUB_ROADn;
 wire sub_decoded;
 
 address_translator sub_address_translator(
@@ -544,7 +549,7 @@ address_translator sub_address_translator(
     .cpu_word_addr(sub_word_addr),
 
     .ROMn(SUB_ROMn), .WORKn(SUB_WORKn), .SHAREDn(SUB_SHAREDn), .IOn(SUB_IOn), .CTRLn(), .SOUNDn(SUB_SOUNDn),
-    .YMn(SUB_YMn), .COLORn(), .SCREENn(), .OBJECTn(), .OBJCTRLn(), .ROADn(SUB_ROADn),
+    .YMn(SUB_YMn), .VOLUMEn(SUB_VOLUMEn), .ADCn(), .COLORn(), .SCREENn(), .OBJECTn(), .OBJCTRLn(), .ROADn(SUB_ROADn),
     .decoded(sub_decoded)
 );
 
@@ -754,9 +759,12 @@ sdr_share sdr_share(
 // On S.C.I.: level 4 on both CPUs at the start of vertical blank, and level 6 on the main CPU 16 pixels
 // later in every second frame. That it is the first line after the picture was not measured.
 
+// On Battle Shark level 6 is the end of a conversion of the ADC instead.
+
+wire int_adc;
 wire int_line = ce_pixel & global_vcnt == vblank_line & ~paused;
 
-assign cpu_ipl_n = main_ss_irq ? ~3'd7 : int6 ? ~3'd6 : int_vblank ? ~cfg.vblank_level : ~3'd0;
+assign cpu_ipl_n = main_ss_irq ? ~3'd7 : (int6 | int_adc) ? ~3'd6 : int_vblank ? ~cfg.vblank_level : ~3'd0;
 assign sub_ipl_n = sub_ss_irq ? ~3'd7 : sub_int_vblank ? ~cfg.vblank_level : ~3'd0;
 
 always_ff @(posedge clk) begin
@@ -801,12 +809,51 @@ always_ff @(posedge clk) begin
     if (reset) gear_shifted <= 0;
 end
 
-logic [7:0] IN0, IN1;
+logic [7:0] IN0, IN1, IN2;
 
 always_comb begin
     IN0 = { 2'b00, joystick_p1[5], 1'b0, coin[1:0] ^ {2{cfg.io_coin_high}}, joystick_p1[8], 1'b0 };
     IN1 = { 2'b00, joystick_p1[4], gear_high, start[0], joystick_p1[9], 1'b0, joystick_p1[6] };
+    IN2 = 8'd0;
+
+    // The directions are for the version of the game with a joystick, on the others they are only in its test
+    if (cfg.io_shooter) begin
+        IN0 = { 6'd0, coin[0], coin[1] };
+        IN1 = 8'd0;
+        IN2 = { joystick_p1[5:4], joystick_p1[1], joystick_p1[0], joystick_p1[2], joystick_p1[3], start[1:0] };
+    end
 end
+
+// The analog stick, and the two knobs that adjust it in the center
+wire [7:0] adc_x, adc_y;
+
+stick_position stick_position(
+    .clk,
+    .reset,
+    .frame(int_line && chip_pixel == 9'd2),
+
+    .right(joystick_p1[0]), .left(joystick_p1[1]), .down(joystick_p1[2]), .up(joystick_p1[3]),
+    .stick_x(stick_x), .stick_y(stick_y),
+
+    .x(adc_x), .y(adc_y)
+);
+
+adc0809 #(.SS_IDX(SSIDX_ADC)) adc(
+    .clk,
+    .ce_4m,
+    .reset,
+
+    .CSn(ADCn | cpu_ds_n[0]),
+    .RWn(cpu_rw),
+    .A(cpu_addr[2:0]),
+    .Dout(adc_data_out),
+
+    .INT(int_adc),
+
+    .in('{ adc_x, 8'h80, adc_y, 8'h80, 8'hff, 8'hff, 8'hff, 8'hff }),
+
+    .ssbus(ssb[SSIDX_ADC])
+);
 
 // The TC0040IOC has the registers of the TC0220IOC behind two addresses: 1 selects the register that is
 // at 0. Reading 1 is the watchdog
@@ -841,7 +888,7 @@ TC0220IOC #(.SS_IDX(SSIDX_IOC)) tc0220ioc(
     .COINMETER_A(),
     .COINMETER_B(),
 
-    .INB(8'hff),
+    .INB(~IN2),
     .IN(~{IN1, IN0, dswb, dswa}),
 
     // The steering wheel
@@ -1251,8 +1298,8 @@ reg  pcr_hblank, pcr_vblank;
 
 always_ff @(posedge clk) if (ce_pixel) { pcr_hblank, pcr_vblank } <= { global_hblank, global_vblank };
 
-assign hblank = cfg.palette_110pcr ? pcr_hblank : ~dar_hblank_n;
-assign vblank = cfg.palette_110pcr ? pcr_vblank : ~dar_vblank_n;
+wire picture_hblank = cfg.palette_110pcr ? pcr_hblank : ~dar_hblank_n;
+wire picture_vblank = cfg.palette_110pcr ? pcr_vblank : ~dar_vblank_n;
 
 // Named for a color with red in the high bits
 wire [7:0] dar_red, dar_green, dar_blue;
@@ -1263,6 +1310,23 @@ wire [7:0] color_mid  = cfg.palette_110pcr ? { color_ram_q[9:5], color_ram_q[9:7
 
 // The chips can not read their RAM while it is saved or restored, so the picture is black
 wire ss_blank = ss_state == SST_SAVE_WRITE || ss_state == SST_RESTORE_READ;
+
+wire [23:0] picture = ss_blank ? 24'd0 : cfg.color_xrgb ? { color_high, color_mid, color_low } : { color_low, color_mid, color_high };
+wire [23:0] picture_out;
+
+screen_mirror screen_mirror(
+    .clk,
+    .enable(cfg.mirror),
+
+    .ce_pixel,
+    .hblank_in(picture_hblank),
+    .vblank_in(picture_vblank),
+    .rgb_in(picture),
+
+    .hblank,
+    .vblank,
+    .rgb(picture_out)
+);
 
 gear_indicator gear_indicator(
     .clk,
@@ -1277,9 +1341,9 @@ gear_indicator gear_indicator(
     .ce_pixel,
     .hblank,
     .vblank,
-    .red_in(ss_blank ? 8'd0 : cfg.color_xrgb ? color_high : color_low),
-    .blue_in(ss_blank ? 8'd0 : cfg.color_xrgb ? color_low : color_high),
-    .green_in(ss_blank ? 8'd0 : color_mid),
+    .red_in(picture_out[23:16]),
+    .green_in(picture_out[15:8]),
+    .blue_in(picture_out[7:0]),
     .red,
     .green,
     .blue
@@ -1517,7 +1581,7 @@ jt10 jt10(
     .auto_ss_ack(ym_ss_ack),
 `endif
 
-    .rst(~SNRESn),
+    .rst(no_z80 ? sub_in_reset : ~SNRESn),
     .clk(clk),
     .cen(ce_8m),
     .din(no_z80 ? sub_data_out[7:0] : z80_dout),
@@ -1598,6 +1662,26 @@ TC0140SYT #(.SS_IDX(SSIDX_SYT)) tc0140syt(
     .ssbus(ssb[SSIDX_SYT])
 );
 
+// The TC0060DCA of a board without a sound CPU. Each channel of the YM2610 has a volume for each side: the right
+// one and then the left one, first for its left channel and then for its right one
+reg  [7:0] volume[4];
+wire [31:0] ss_volume;
+wire ss_volume_wr;
+
+auto_save_adaptor #(.N_BITS(32), .SS_IDX(SSIDX_VOLUME)) volume_ss(
+    .clk,
+    .ssbus(ssb[SSIDX_VOLUME]),
+    .bits_in({ volume[3], volume[2], volume[1], volume[0] }),
+    .bits_out(ss_volume),
+    .bits_wr(ss_volume_wr)
+);
+
+always_ff @(posedge clk) begin
+    if (~SUB_VOLUMEn & ~sub_ds_n[0] & ~sub_rw & ~sub_addr[2]) volume[sub_addr[1:0]] <= sub_data_out[7:0];
+    if (ss_volume_wr) { volume[3], volume[2], volume[1], volume[0] } <= ss_volume;
+    if (reset) volume <= '{ default: 8'd0 };
+end
+
 audio_mix audio_mix(
     .clk,
     .reset,
@@ -1606,6 +1690,9 @@ audio_mix audio_mix(
     .fm_left(audio_left),
     .fm_right(audio_right),
     .psg(psg_snd),
+
+    .use_volume(cfg.sub.volume != NOT_THERE),
+    .volume,
 
     .output_left(audio_out_left),
     .output_right(audio_out_right)

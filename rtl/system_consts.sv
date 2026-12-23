@@ -19,7 +19,9 @@ package system_consts;
     parameter int SSIDX_YM         = 15;
     parameter int SSIDX_MSO        = 16;
     parameter int SSIDX_OBJ_FB     = 17;
-    parameter int SSIDX_COUNT      = 18;
+    parameter int SSIDX_ADC        = 18;
+    parameter int SSIDX_VOLUME     = 19;
+    parameter int SSIDX_COUNT      = 20;
 
     parameter bit [31:0] SS_DDR_BASE       = 32'h3E00_0000;
     parameter bit [31:0] OBJ_FB_DDR_BASE   = 32'h3800_0000;
@@ -115,6 +117,8 @@ package system_consts;
         addr_sel_t ctrl;        // Control register
         addr_sel_t sound;       // TC0140SYT
         addr_sel_t ym;          // YM2610, on boards without a sound CPU
+        addr_sel_t volume;      // The volumes of the YM2610, also only there
+        addr_sel_t adc;         // ADC0809
         addr_sel_t color;       // TC0110PCR or palette RAM
         addr_sel_t screen;      // TC0100SCN or TC0480SCP
         addr_sel_t obj;         // Sprite RAM
@@ -143,6 +147,7 @@ package system_consts;
         bit        io_swap;             // TC0510NIO connected with the odd and even registers swapped
         bit        io_coin_high;        // The coin switches are 1 when they are closed, not 0
         bit        io_steer_8;          // The steering wheel is port 8 and 9, not 12 and 13
+        bit        io_shooter;          // The switches of Battle Shark, not those of S.C.I.
 
         // Video
         bit        palette_110pcr;      // TC0110PCR, not palette RAM with a TC0260DAR
@@ -153,6 +158,7 @@ package system_consts;
         bit        road_bank_ctrl;      // The control register has the bank of the road's colors
         bit  [1:0] road_bank;           // else it is this
         bit        lines_224;           // 224 lines, without 8 of the 240 at the top and bottom
+        bit        mirror;              // The cabinet has a mirror in front of the monitor
 
         // Sprites
         bit        obj_mso;             // TC0370MSO and its chips, the only ones that are implemented

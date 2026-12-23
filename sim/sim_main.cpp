@@ -132,6 +132,13 @@ int main(int argc, char **argv)
     gSimCore.mTop->joystick_p1 = 0;
     gSimCore.mTop->joystick_p2 = 0;
     gSimCore.mTop->analog_abs = 1;
+
+    // SIM_STICK=x,y has the position of the analog stick, -127 to 127
+    int stick_x = 0, stick_y = 0;
+    if (const char *stick = getenv("SIM_STICK"))
+        sscanf(stick, "%d,%d", &stick_x, &stick_y);
+    gSimCore.mTop->stick_x = stick_x & 0xff;
+    gSimCore.mTop->stick_y = stick_y & 0xff;
     gSimCore.mTop->dswa = dipswitch_a;
     gSimCore.mTop->dswb = dipswitch_b;
 

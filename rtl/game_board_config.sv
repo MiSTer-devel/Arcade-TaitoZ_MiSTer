@@ -21,8 +21,8 @@ hw_cfg_t c;
 always_comb begin
     c = '0;
 
-    c.main = { {12{NOT_THERE}}, 16'h0001 };
-    c.sub = { {12{NOT_THERE}}, 16'h0001 };
+    c.main = { {14{NOT_THERE}}, 16'h0001 };
+    c.sub = { {14{NOT_THERE}}, 16'h0001 };
     c.vblank_level = 3'd4;
     c.road_bank = 2'd3;
 
@@ -123,6 +123,7 @@ always_comb begin
         c.main.shared    = {12'h110, 12'hffc}; // 110000-113fff
         c.main.io        = {12'h400, 12'hfc0}; // 400000-43ffff
         c.main.ctrl      = {12'h600, 12'hfc0}; // 600000-63ffff
+        c.main.adc       = {12'h800, 12'hfc0}; // 800000-83ffff
         c.main.color     = {12'ha00, 12'hfc0}; // a00000-a3ffff
         c.main.obj       = {12'hc00, 12'hff8}; // c00000-c07fff
         c.main.screen    = {12'hd00, 12'hfc0}; // d00000-d3ffff
@@ -131,11 +132,14 @@ always_comb begin
         c.sub.rom        = {12'h000, 12'hf80}; // 000000-07ffff
         c.sub.work       = {12'h108, 12'hffc}; // 108000-10bfff
         c.sub.shared     = {12'h110, 12'hffc}; // 110000-113fff
+        c.sub.volume     = {12'h400, 12'hfc0}; // 400000-43ffff
         c.sub.ym         = {12'h600, 12'hfc0}; // 600000-63ffff
         c.sub.road       = {12'h800, 12'hfe0}; // 800000-81ffff
         c.sub.open       = 16'h0051;
 
         c.work_64k = 1'd1;
+        c.io_shooter = 1'd1;
+        c.mirror = 1'd1;
 
         // Two frames for a list would be too slow for the game. That it is one was not measured
         c.obj_mso = 1'd1;

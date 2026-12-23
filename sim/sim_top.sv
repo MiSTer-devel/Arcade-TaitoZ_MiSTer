@@ -24,6 +24,8 @@ module sim_top(
     input             analog_abs,
     input       [7:0] analog_p1,
     input       [7:0] analog_p2,
+    input       [7:0] stick_x,
+    input       [7:0] stick_y,
 
     input       [7:0] dswa,
     input       [7:0] dswb,
@@ -195,6 +197,8 @@ TaitoZ taitoz_inst(
     .analog_abs(analog_abs),
     .analog_p1(analog_p1),
     .analog_p2(analog_p2),
+    .stick_x(stick_x),
+    .stick_y(stick_y),
     
     .dswa(dswa),
     .dswb(dswb),
