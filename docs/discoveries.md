@@ -615,9 +615,9 @@ during vertical blank and with or without CPU accesses. A line is 424 pixels of 
 
 - In each of its slots the TC0370MSO reads the next word of a sprite: A1 and A0 of the RAM count 0, 1,
   2, 3 and start again, without a break. So a sprite's 4 words are read 43 times in each line.
-- Where the two parts are in the line was not measured, there was no probe on the sync. The earlier
-  result from the main board fits: DTACK was missing once in every 8 pixels from pixel 51 to 363
-  after the vblank interrupt.
+- Where they are in the line was not measured directly, there was no probe on the sync. It comes from the
+  earlier result from the main board, that DTACK is missing once in every 8 pixels of a part of the line.
+  Counting pixels from HSYNC, as for the road, SEL is high in every even pixel but 60, 68 and so on up to 372.
 
 **How the CPU gets in.** Both flip-flops of IC66 are held set while both data strobes are high.
 
@@ -658,8 +658,8 @@ from the connector to the CPU was not followed.
 The list is read from sprite 0 upwards, one sprite after the other:
 
 1. When `OBJINT` goes high the chip stops where it is. The sprite it was at is not finished.
-2. 5.97 lines later, when `OBJINT` goes low, it starts again at sprite 0. This is the same time as
-   was measured before from the screen: a list is taken about 5 lines after level 6.
+2. 6 lines later it starts again at sprite 0. This is the same time as was measured before from the
+   screen: a list is taken about 5 lines after level 6.
 3. It stays at a sprite and reads its 4 words again and again until it is done with it, then it goes to
    the next one.
 4. After sprite 511 it stays there and keeps reading it until the next `OBJINT`.
@@ -697,10 +697,14 @@ What this means for a list:
 
 - An entry of all zeros takes 16 slots because its zoom is 0, so 512 of them take 8192 slots, 47.6
   lines.
-- There are 518 lines of 172 slots between two `OBJINT`, 89096 slots. A list is finished in time if
-  the heights of its sprites add up to less than 22274 lines, counting 4 for each sprite that is
-  smaller than that. That is 348 full size sprites: with 512 of them the chip was at sprite 347 when
-  the next `OBJINT` came.
+- There are 518 lines of 172 slots for a list, 89096 slots. A list is finished in time if
+  the heights of its sprites add up to no more than 22274 lines, counting 4 for each sprite that is
+  smaller than that. That is 348 full size sprites, 0 to 347, and 2 lines of number 348.
+- **The time ends exactly there.** With `OBJINT` high for the 6 lines from pixel 34 of one line, the list
+  starts at pixel 20, 14 pixels before `OBJINT` goes low, and ends at pixel 20 of the line where
+  `OBJINT` goes high. A sprite that is cut off has as many lines on the screen as it had readings of its 4 words.
+  Five lists that end in a sprite with 2, 34, 4, 10 and 2 lines left all showed that number.
+- **They are the bottom lines.** A sprite is drawn from its last line up.
 
 **Only the first reading of a sprite is used.** The chip reads the 4 words again for every line, but
 a word that the CPU changes after the first reading does not change the picture. Tested with 9 full
@@ -743,6 +747,68 @@ measured over 45 passes and compared with how the sprite flickers.
 
 In two of the captures IC68 pin 3 also had pulses shorter than one sample (10 ns) at some of the
 frames in between. They could be noise on the probe.
+
+### Drawing a sprite
+
+Measured with `util/sprite_test.py`, 59 scenes on the `road_test` page that were captured from the board, and
+compared with `util/sprite_model.py`. The model has the same pixels as the board in all of them, apart from
+vertical zooms above 95. Line 239 was not compared, it is missing in the captures.
+
+| Word | Bits | Meaning |
+|---|---|---|
+| 0 | 15 | `VZ6`, the table of 32 lines |
+| 0 | 9-14 | Vertical zoom, the height is this + 1 |
+| 0 | 0-8 | Y |
+| 1 | 15 | Priority, 1 is behind the road |
+| 1 | 7-14 | Color |
+| 1 | 6 | `HZ6`, the table of 32 pixels |
+| 1 | 0-5 | Horizontal zoom, the width is this + 1 |
+| 2 | 15 | Flip Y |
+| 2 | 14 | Flip X |
+| 2 | 0-8 | X |
+| 3 | 0-12 | Tile. The bits above it do nothing |
+
+- **Position.** The first column is X, and positions from 320 to 511 wrap around to the left side. The 64
+  lines that a sprite can have start at Y - 9, and a smaller sprite is at the end of them, so its
+  bottom does not move with the zoom. MAME has it one line higher.
+- **Lines.** For each of the 64 lines C09-16 gives the source line, or `ff` for none. A line is also only
+  drawn if it is one of the last (vertical zoom + 1). Only the 4 smallest sizes are different because of
+  that, C09-16 has 4 lines for all of them.
+- **The odd values in the mirrored half of C09-16 are real.** The board draws those lines.
+- **Columns.** C09-17 is how far X moves for a slice, and 8 minus C09-18 the number of pixels that are
+  drawn. The slices are drawn from 0 to 7, but their number is 4 further in the PROMs (`SC2` is inverted)
+  for sprites of 64 pixels, and not for sprites of 32.
+- **Which pixels of a slice of 8** are drawn is fixed for each number:
+
+  | Number | Pixels |
+  |---|---|
+  | 1 | 2 |
+  | 2 | 2, 6 |
+  | 3 | 0, 2, 6 |
+  | 4 | 0, 2, 4, 6 |
+  | 5 | 0, 2, 3, 4, 6 |
+  | 6 | 0, 2, 3, 4, 6, 7 |
+  | 7 | 0, 1, 2, 3, 4, 6, 7 |
+
+- **A flip mirrors all 64 columns of the source**, after the zoom. So a flipped sprite with `HZ6` shows the other half.
+- **The 32 x 32 tables work.** They only use the first 32 columns or lines of the tile, and each direction can have its own size.
+- With horizontal zoom 96-127, which is 0 in the PROMs, 4 slices of 8 pixels are drawn at the same place.
+- With vertical zoom 96-127, which is also 0 in C09-16, most sprites are not drawn, and 96 and 120 draw many lines
+  of source line 0 or 63. That is not in the model or the core. The game does not use any zoom above 63.
+- A later sprite in the list is in front of an earlier one, also if it has the other priority. A
+  sprite behind the road hides one in front of it that is earlier in the list.
+- Tile 0 is drawn like any other. MAME does not draw it.
+
+#### In the core
+
+- `rtl/tc0370mso.sv` reads the list and shares the RAM with the CPU, with the timing above. It takes each word
+  in the slot where the board does.
+- `rtl/sprite_draw.sv` draws the sprites that it read. This has its own speed, with a FIFO for 512 sprites.
+  The graphics, the map ROM, the zoom ROMs and the two frame buffers are in DDR.
+- `sim/sprite_scenes.py` draws the scenes in the simulator, and some with a list that does not fit in the
+  time, and compares them with the model.
+- With the same accesses repeated, but at different times, the select of the sprite RAM is low for 637 ns on average
+  for a read and 726 ns for a write in the simulator, and 634 ns and 746 ns on the board.
 
 ### Capturing the screen
 
@@ -809,8 +875,14 @@ card.
   and line 253 on the last one that is in the capture. Seen with a strip of road that has a colour for
   each line, in a gap of the frame.
 
-What is said about columns of the screen in the next section is in MAME's columns. The road against FG0
-is as written there, both are 2 pixels further left on the board's screen than in MAME.
+- **The road is 1 pixel further right against the TC0100SCN than in MAME.** Column `c` of the board's
+  screen has MAME's column `c + 2` of the tilemaps, but `c + 1` of the road. In `video_tune` the strip of
+  road is on columns 296 to 311, next to a frame that is right to the pixel; MAME's rule gives 295 to 310. The
+  450 captures of `road_test` have the same between the road and the marks of FG0: the road fits the model
+  at `c + 2` and the marks at `c + 3`. So both are one column further left there. Those captures have no
+  frame to show where the screen starts, so `video_tune` is the one to go by.
+
+What is said about columns of the screen in the next section is in the columns of MAME's road.
 
 ### TC0150ROD, the road
 
@@ -925,6 +997,10 @@ left or right:
   edge's pixels, in the right edge's colours (`inv_r_l0_b`). That it is the first pixel that counts,
   and that the 8 pixels are the 8 that follow in the graphic, shows with control bit 15, where the
   place jumps inside a word and the word goes on as it started (`d15a_*`, `d15b_*`).
+- There is a simpler way to say that, which fits the fetches in "What the chip fetches" and gives the
+  same picture for all 450 scenes in the core: every edge fetch is for the half that its pixel is in, and
+  a word that starts takes what was fetched. Where a word starts for which there is no graphic (`e >=
+  200`), nothing is loaded, and what is left of the last word runs out.
 - The two roads have the same rule and differ only in the 4 pixels between where their sides are
   taken. With the same line in both roads, as in every scene with the control word 0, the picture is
   the two on top of each other: road B's edge where both have an edge, body where one of them has body.
@@ -1194,6 +1270,13 @@ road move together with it: in the capture of the screen the whole picture was 0
 further left in one than in the other. So it is HSYNC that is early or late against all of the pixels.
 The tools find which it is from the captures.
 
+#### In the core
+
+`rtl/tc0150rod.sv` is the core's version. `make` in `sim/tc0150rod` draws the 450 scenes with it, through
+the CPU interface, and compares them with `util/road_model.py`. `sim/road_scenes.py` does that with the
+whole system in the simulator. Both give the same picture as the model for every scene. The one
+difference from the chip that is known: the road comes out 8 pixels later, to have time for the SDRAM.
+
 #### Not known
 
 - How soon a new tile or colour of a line is used, see above.
@@ -1268,6 +1351,8 @@ Other differences from MAME that were seen:
 C09-16 (IC17, 64 KB, next to C09-05 and the TC0370MSO) is a zoom table. It holds no graphics and no tile
 numbers. For each zoom size it lists the source lines to draw.
 
+How a sprite is drawn with it was measured later, see "Drawing a sprite".
+
 **It is only for the vertical zoom.** The tables below were first read as one horizontal and one vertical
 table. The Double Axle schematics (sheet 7) show that the whole ROM is vertical, see "How C09-16 is used
 on Double Axle". What is called the horizontal table here is the table for sprites of 64 lines, and
@@ -1304,8 +1389,8 @@ Only `0000-17ff` and `2000-37ff` are used. `1800-1fff` is all `00` and the rest 
 - The 4 smallest sizes all have 4 entries, some of them repeated.
 - The mirrored half has each value inverted (63 - x, or 31 - x for vertical), in the same order. 9
   horizontal rows (19, 20, 27, 28, 29, 31, 37, 41, 45) and 1 vertical row (17) have a few values that
-  do not match, for example 33 and 3 where 17 and 15 belong. This could be a bad dump, or it is on the
-  real chip too and a flipped sprite has a pixel out of place.
+  do not match, for example 33 and 3 where 17 and 15 belong. A flipped sprite on the board has these lines
+  out of place, so it is not a bad dump.
 
 #### How C09-16 is connected
 
@@ -1466,22 +1551,23 @@ the PROMs say how many pixels of each slice are drawn.
 - The pixels are spread over the slices. Zoom 0 has 1 pixel in slice 4, zoom 1 adds one in slice 1, zoom 2
   one in slice 3, zoom 3 one in slice 6.
 - Zoom 64-95 (`HZ6` = 1) only uses slices 0-3 and adds up to 1 to 32 pixels. With the table of 32 lines in
-  C09-16 this looks like a mode for sprites of 32 x 32. It is not known if S.C.I. uses it.
+  C09-16 this is a mode for sprites of 32 x 32. It works on the board.
 - Everything above 95 is 0 in both PROMs.
 
 On Double Axle one PROM goes through a 74LS377 to the TC0380BSH as `9P-0` to `9P-3`. The other goes
 through two stages of a 74LS377, so one clock later, to the TC0300FLA as `COMP0-3`.
 
 - The TC0380BSH only gets a number, so which pixels of a slice it leaves out has to be a fixed pattern
-  inside the chip, one for each of the 9 values. That would be the name `9P`.
+  inside the chip, one for each of the 9 values. That would be the name `9P`. The patterns were
+  measured, see "Drawing a sprite".
 - The TC0300FLA has to move its X position by the number of pixels that were written.
-- Which PROM is on which bus is not known. The schematic has no ROM numbers and the data pins of IC24 and
-  IC25 are not traced. `COMP` could mean complement, which would put C09-17 on `9P` and C09-18 on `COMP`.
+- Which PROM is on which bus was not traced. The schematic has no ROM numbers and the data pins of IC24 and
+  IC25 are not traced. With zoom 96-127, where both have 0, whole slices of 8 pixels are drawn at the same place. That
+  fits C09-18 on `9P`, as 8 minus the number, and C09-17 on `COMP`.
 
 ### Address lines for the 32 x 32 tables
 
-The address lines that select the tables for 32 x 32 exist, and the TC0370MSO drives them. Whether the
-chip ever sets them is not known.
+The address lines that select the tables for 32 x 32 exist, and the TC0370MSO drives them.
 
 | Line | From | To | Selects |
 |---|---|---|---|
@@ -1498,13 +1584,8 @@ chip ever sets them is not known.
   | 0 | Y zoom, bits 9-14 | Bit 15 |
   | 1 | X zoom, bits 0-5 | Bit 6, between the zoom and the palette |
 
-- The guess is that bit 6 of word 1 is `HZ6` and bit 15 of word 0 is `VZ6`. The older Taito Z boards have
-  a 7th zoom bit in the same places, and MAME says it is only used for the sprites of 128 x 128. So the
-  top zoom bit as a size bit is known from this family. It is not tested on S.C.I.
-- A sprite of 32 x 32 would also need fewer chunks from the sprite map ROM. Nothing on the schematic
-  changes that lookup, so the mode may not be complete.
-- To test it: on the `sprite_ctrl` page set bit 6 of word 1 of a sprite and see if it is drawn at half
-  the width, then bit 15 of word 0 for the height.
+- **They work on S.C.I.** Bit 6 of word 1 is `HZ6` and bit 15 of word 0 is `VZ6`, see "Drawing a
+  sprite". The older Taito Z boards have a 7th zoom bit in the same places.
 
 ### Still to find out
 
@@ -1521,10 +1602,7 @@ chip ever sets them is not known.
 - Where the vblank interrupt is in the picture. That needs the video sync on the logic analyzer.
 - The way of `OBJINT` from connector F pin 26 to level 6 of the main CPU, and if the sprite cycle of two
   frames is selected by a pin of the TC0370MSO.
-- If S.C.I. ever uses the tables for sprites of 32 x 32 (C09-16 with A12 = 1, C09-17 and C09-18 with zoom
-  64-95), and if bit 6 of word 1 and bit 15 of word 0 of a sprite select them. Which of C09-17 and C09-18 is on `9P`, and the pattern the TC0380BSH uses for each number.
-- What bits 6 and 7 of C09-16 mark on the 2nd and 3rd line (they are `LD64` and `LD32` on Double Axle), and if the mismatches in its mirrored half are on
-  the real ROM.
+- What bits 6 and 7 of C09-16 mark on the 2nd and 3rd line (they are `LD64` and `LD32` on Double Axle).
 - The timing of the sprite frame buffer: the write enable, output enable and A14 of one of its RAMs on
   the logic analyzer would show how drawing and showing share it. And what the TC0270MOD does.
 
