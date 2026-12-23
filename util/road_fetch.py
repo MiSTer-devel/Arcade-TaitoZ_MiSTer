@@ -18,10 +18,13 @@ LINE = 6355.5            # samples of 10 ns in a line of 424 pixels
 PIXEL = LINE / 424
 X_OFFS, W = 0xa7, 320
 LOAD = (-25, -21)        # the pixel of the first fetch of road A and B
+BITS = {"A%d" % i: i for i in range(8)}
+BITS.update(HS=8, VB=9, OE=10, WE=11, RA0=12, RA1=13, RA10=14, RA11=15, ROAD=16, DTACK=17)
 
 def load(path):
-    """-> times, values: at times[i] (in samples) the pins become values[i]: bits 0-7 A0-A7, 8 HS, 9 VS"""
-    bit = {"A%d" % i: i for i in range(8)}; bit["HS"] = 8; bit["VB"] = 9
+    """-> times, values: at times[i] (in samples) the pins become values[i]: bits 0-7 A0-A7, 8 HS, 9 VS,
+    and from 10 the probes on the road RAM, see BITS"""
+    bit = BITS
     ids, cur, t, T, V, dirty = {}, 0, 0, [], [], False
     for line in gzip.open(path, "rt"):
         c = line[0]
@@ -36,6 +39,13 @@ def load(path):
     if dirty: T.append(t); V.append(cur)
     return np.array(T, np.int64), np.array(V, np.int32)
 
+def phase(t, v):
+    """-> where the chip's slots of 2 pixels start, in samples after HSYNC rises. A reset of the board leaves
+    the pixel clock half a pixel early or late against HSYNC: 0 or -7.5"""
+    x = v & 0xff; e = t[np.nonzero(x[1:] != x[:-1])[0] + 1]; h = rises(t, v, 8)
+    k = np.searchsorted(h, e, side="right") - 1; a = (e[k >= 0] - h[k[k >= 0]]) * np.pi / PIXEL
+    return np.angle(np.exp(1j * a).mean()) * PIXEL / np.pi
+
 def rises(t, v, b):
     x = (v >> b) & 1
     return t[np.nonzero((x[1:] != x[:-1]) & (x[1:] == 1))[0] + 1]
@@ -44,11 +54,11 @@ def frame(path):
     """-> {n: the address in each of the 212 slots of 2 pixels of line n}. Line n is the n-th after the
     end of the vertical sync pulse, and slot 0 starts where HSYNC rises."""
     t, v = load(path); out = {}
-    first = rises(t, v, 9)[0]
+    first = rises(t, v, 9)[0]; start = phase(t, v)
     for h in rises(t, v, 8):
         n = int(round((h - first) / LINE))
         if h < first or n >= 262 or h + LINE > t[-1]: continue
-        when = h + (np.arange(212) * 2 + 1) * PIXEL + 8
+        when = h + start + (np.arange(212) * 2 + 1) * PIXEL + 7
         out[n] = (v[np.searchsorted(t, when, side="right") - 1] & 0xff) ^ 0x7f
     return out
 
