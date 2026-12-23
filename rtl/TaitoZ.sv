@@ -5,8 +5,8 @@ import system_consts::*;
 // docs/discoveries.md.
 //
 // Missing: the motor board of the moving cabinets. The other boards also need the TC0480SCP, ADC and EEPROM,
-// their own buttons (the ones here are those of S.C.I.), and the sprite chips of the boards that do not have
-// a TC0370MSO.
+// the TC0060DCA for the volume, their own buttons (the ones here are those of S.C.I.), and the sprite chips of
+// the boards that do not have a TC0370MSO.
 
 module TaitoZ(
     input             clk,
@@ -62,7 +62,8 @@ module TaitoZ(
 
     input      [12:0] obj_debug_idx,
 
-    output     [15:0] audio_out,
+    output     [15:0] audio_out_left,
+    output     [15:0] audio_out_right,
     input       [1:0] audio_filter_en,
 
     input             ss_do_save,
@@ -1366,6 +1367,8 @@ TC0260DAR tc0260dar(
 // AUDIO
 //
 
+// The S.C.I. board has no TC0060DCA, so the volumes that its program writes to E400-E403 do nothing. They are
+// all the same. On the boards that have it they pan the channels of the YM2610.
 wire [15:0] audio_left, audio_right;
 wire [9:0] psg_snd;
 wire audio_sample;
@@ -1604,7 +1607,8 @@ audio_mix audio_mix(
     .fm_right(audio_right),
     .psg(psg_snd),
 
-    .mono_output(audio_out)
+    .output_left(audio_out_left),
+    .output_right(audio_out_right)
 );
 
 endmodule

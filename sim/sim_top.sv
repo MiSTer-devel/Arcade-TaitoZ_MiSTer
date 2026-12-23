@@ -58,7 +58,8 @@ module sim_top(
 
     input      [12:0] obj_debug_idx,
 
-    output     [15:0] audio_out,
+    output     [15:0] audio_out_left,
+    output     [15:0] audio_out_right,
     input       [1:0] audio_filter_en,
 
     input             ss_do_save,
@@ -222,7 +223,8 @@ TaitoZ taitoz_inst(
     
     .obj_debug_idx(obj_debug_idx),
     
-    .audio_out(audio_out),
+    .audio_out_left(audio_out_left),
+    .audio_out_right(audio_out_right),
     .audio_filter_en(audio_filter_en),
     
     .ss_do_save(ss_do_save),

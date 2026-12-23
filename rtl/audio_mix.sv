@@ -1,3 +1,4 @@
+// Filters the two channels of the YM2610 and adds the PSG, which has only one, to both of them.
 module audio_mix(
     input clk,
     input reset,
@@ -7,8 +8,8 @@ module audio_mix(
     input signed [15:0] fm_right,
     input        [ 9:0] psg,
 
-    output reg signed [15:0] mono_output
-
+    output reg signed [15:0] output_left,
+    output reg signed [15:0] output_right
 );
 
 // 2mhz, 4mhz
@@ -68,8 +69,14 @@ IIR_filter #( .use_params(1), .stereo(1),
 );
 
 
-reg [15:0] fm_left_final, fm_right_final;
-reg [15:0] fm_combined;
+reg signed [15:0] fm_left_final, fm_right_final;
+
+// 6 times the FM and ADPCM, with that the loudest parts of S.C.I. are at about 2/3 of the range
+function automatic bit signed [15:0] mix(input signed [15:0] fm, input [9:0] psg_in);
+    bit signed [19:0] sum;
+    sum = 20'(fm) * 20'sd6 + 20'(signed'({ 1'b0, psg_in, 6'd0 }));
+    return sum > 20'sd32767 ? 16'sh7fff : sum < -20'sd32768 ? 16'sh8000 : sum[15:0];
+endfunction
 
 always @(posedge clk) begin
     if (ce) begin
@@ -82,8 +89,8 @@ always @(posedge clk) begin
         fm_left_final <= stage2_out_l;
         fm_right_final <= stage2_out_r;
 
-        fm_combined <= fm_left_final + fm_right_final;
-        mono_output <= fm_combined + {fm_combined[15], fm_combined[15:1]} + { 1'b0, psg[9:0], 5'd0 };
+        output_left <= mix(fm_left_final, psg);
+        output_right <= mix(fm_right_final, psg);
     end
 end
 

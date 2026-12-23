@@ -185,9 +185,9 @@ assign VGA_DISABLE = 0;
 assign HDMI_FREEZE = 0;
 assign HDMI_BLACKOUT = 0;
 
-assign AUDIO_R = AUDIO_L;
 assign AUDIO_S = 1;
-assign AUDIO_MIX = 3;
+// S.C.I. has nearly everything on the left channel, so both are on both sides by default
+assign AUDIO_MIX = ~status[47:46];
 
 assign LED_DISK = 0;
 assign LED_POWER = 0;
@@ -209,6 +209,8 @@ localparam CONF_STR = {
     "P1O[19],Consumer CRT Sync,On,Off;",
     "P1O[13:9],Analog Video H-Pos,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1;",
     "P1O[18:14],Analog Video V-Pos,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1;",
+    "-;",
+    "O[47:46],Stereo Mix,100%,50%,25%,None;",
     "-;",
     "O[33:32],Rotary Input,Joystick,Paddle,Spinner,D-Pad;",
     "O[36:34],Rotary Sensitivity,100%,50%,25%,12%,6%,200%,150%,125%;",
@@ -667,7 +669,8 @@ TaitoZ TaitoZ(
     .start({input_p4[BTN_START], input_p3[BTN_START], input_p2[BTN_START], input_p1[BTN_START]}),
     .coin(coin),
 
-    .audio_out(AUDIO_L),
+    .audio_out_left(AUDIO_L),
+    .audio_out_right(AUDIO_R),
 
     .sdr_cpu_addr(sdr_cpu_addr),
     .sdr_cpu_q(sdr_cpu_dout),

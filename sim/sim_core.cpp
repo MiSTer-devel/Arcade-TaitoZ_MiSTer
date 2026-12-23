@@ -91,6 +91,15 @@ void SimCore::Tick(int count)
         if (mTfp)
             mTfp->dump(mContextp->time());
 
+        // SIM_AUDIO=<file> gets both channels as signed 16-bit samples, left first, at 48 kHz
+        static const char *audio_name = getenv("SIM_AUDIO");
+        static FILE *audio_file = audio_name ? fopen(audio_name, "wb") : nullptr;
+        if (audio_file && mTotalTicks % 1112 == 0)
+        {
+            uint16_t samples[2] = {(uint16_t)mTop->audio_out_left, (uint16_t)mTop->audio_out_right};
+            fwrite(samples, sizeof(samples), 1, audio_file);
+        }
+
         if (mSimulationWpSet && mTop->rootp->TAITOZ_SIGNAL(cpu_word_addr) == mSimulationWpAddr)
         {
             mSimulationRun = false;
