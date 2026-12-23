@@ -18,6 +18,8 @@
 //   i 1                    The same, but the main CPU only wakes up for level 6
 //   m <kind> <addr> <data> The main CPU repeats an access, the sub CPU waits for interrupts
 //   s <number>             The sub CPU repeats an access from its list, the main CPU waits for interrupts
+//                          1a to 1e change one word of the road all the time: the tile, right width, left
+//                          width and X offset of one line, and the page of road B
 //   r                      Stop and start the sub CPU with the control register, every 2 frames
 //   l <mode>               The same while it repeats an access to shared RAM, see shared_access.inc
 //   c <value>              Write to the control register and leave it like that
@@ -57,6 +59,8 @@
 #define PROBE_KINDS 9
 #define SUB_PROBES 19
 #define SUB_ROAD_PAGE 31
+#define SUB_TOGGLE_FIRST 26
+#define SUB_TOGGLE_LAST 30
 #define LOOP_COUNT 64
 #define SPRITES_PER_LIST 512
 #define CHANGES 8
@@ -113,7 +117,7 @@ static bool parse()
         case 'q': return args[0] < 4 && args[1] <= 8;
         case 'd': case 'e': case 'E': return args[0] > 0 && args[1] > 0 && args[2] < SPRITES_PER_LIST;
         case 'm': return args[0] < PROBE_KINDS;
-        case 's': return args[0] > 0 && args[0] <= SUB_PROBES;
+        case 's': return args[0] > 0 && (args[0] <= SUB_PROBES || (args[0] >= SUB_TOGGLE_FIRST && args[0] <= SUB_TOGGLE_LAST));
         case 'l': return args[0] < 8;
         default: return false;
     }

@@ -162,6 +162,44 @@ table:
     .set n, n + 1
     .endr
 
+| The game's line in all of the first page, then change one word all the time, as fast as it goes: the
+| X offset of road RAM line 0x80 between 3ac and 2ac, or the control word between 0000 and 0400 (the
+| page of road B), or that line's left width, right width or tile. For seeing how soon the chip uses
+| what is written
+road_toggle_x:
+    lea     0xa00404, %a1
+    move.w  #0x8bac, %d3
+    move.w  #0x8aac, %d4
+    bra.s   road_toggle
+road_toggle_page:
+    lea     0xa01ffe, %a1
+    moveq   #0, %d3
+    move.w  #0x0400, %d4
+    bra.s   road_toggle
+road_toggle_left:
+    lea     0xa00400, %a1
+    move.w  #0x8132, %d3
+    move.w  #0x8032, %d4
+    bra.s   road_toggle
+road_toggle_right:
+    lea     0xa00402, %a1
+    move.w  #0x80cc, %d3
+    move.w  #0x81cc, %d4
+    bra.s   road_toggle
+road_toggle_tile:
+    lea     0xa00406, %a1
+    move.w  #0x0139, %d3
+    move.w  #0x0100, %d4
+road_toggle:
+    lea     0xa00000, %a0
+    move.w  #255, %d0
+0:  move.l  #0x813280cc, (%a0)+
+    move.l  #0x8bac0139, (%a0)+
+    dbra    %d0, 0b
+1:  move.w  %d3, (%a1)
+    move.w  %d4, (%a1)
+    bra.s   1b
+
 | Repeat one kind of access forever for the bus_probe page, or wait for interrupts. This also works
 | with bit 3 of the shared RAM faulty, so bits 3 and 4 of the number are in bits 4 and 5 of PARAM_LOOP.
 probe:
@@ -173,6 +211,16 @@ probe:
     beq.w   probe_interrupts
     cmpi.w  #31, %d0
     beq.s   road_page
+    cmpi.w  #30, %d0
+    beq.w   road_toggle_x
+    cmpi.w  #29, %d0
+    beq.w   road_toggle_page
+    cmpi.w  #28, %d0
+    beq.w   road_toggle_left
+    cmpi.w  #27, %d0
+    beq.w   road_toggle_right
+    cmpi.w  #26, %d0
+    beq.w   road_toggle_tile
     lsl.w   #3, %d0
     lea     probes - 8(%pc, %d0.w), %a3
     move.w  (%a3)+, %d0
