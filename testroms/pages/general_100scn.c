@@ -7,7 +7,6 @@
 #include "../util.h"
 #include "../tilemap.h"
 #include "../input.h"
-#include "../obj_test.h"
 #include "../color.h"
 
 #if GAME_SCI

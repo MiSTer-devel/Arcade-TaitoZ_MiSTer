@@ -6,7 +6,6 @@
 #include "../util.h"
 #include "../input.h"
 #include "../tilemap.h"
-#include "../obj_test.h"
 
 static void init_zoom_480scp()
 {
