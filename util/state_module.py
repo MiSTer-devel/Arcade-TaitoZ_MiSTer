@@ -477,7 +477,11 @@ class ChunkPacker:
         chunk_idx = start_chunk
 
         for reg in registers:
+            if reg.known_size() and int(reg.size()) > self.data_width:
+                raise ValueError(f"Register {reg} does not fit in a chunk")
             reg.allocate_chunk(chunk_idx)
+            self.chunks.append([reg])
+            self.chunk_usage.append(self.data_width)
             chunk_idx += 1
 
         return chunk_idx
@@ -962,15 +966,27 @@ class Module:
                     logger.warning("Assignment without target")
                     continue
 
-                sym = target.find({"tag": "SymbolIdentifier"})
-                if not sym:
+                # More than one in a concatenation. Those in an index are not assigned
+                targets = [sym.text for sym in target.iter_find_all({"tag": "SymbolIdentifier"})
+                           if not self._in_index(sym, target)]
+                if not targets:
                     logger.warning("Assignment without symbol")
                     continue
 
-                syms.append(sym.text)
+                syms.extend(targets)
 
             if len(syms):
                 self.assignments.append(Assignment(always, syms))
+
+    @staticmethod
+    def _in_index(node, target) -> bool:
+        """Is the node inside the brackets of an index or slice of the assignment's target?"""
+        while node is not target:
+            if node.tag in ("kDimensionScalar", "kDimensionSlice", "kDimensionRange",
+                            "kSelectVariableDimension", "kPackedDimensions", "kUnpackedDimensions"):
+                return True
+            node = node.parent
+        return False
 
     def extract_parameters(self):
         """Extract module parameters"""

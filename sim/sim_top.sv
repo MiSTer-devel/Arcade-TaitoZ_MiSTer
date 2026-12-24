@@ -82,7 +82,7 @@ reg  sdr_cpu_ack, sdr_scn0_ack, sdr_road_ack, sdr_audio_ack, sdr_rom_ack;
 wire sdr_rom_rw;
 wire [1:0] sdr_rom_be;
 reg [63:0] sdr_cpu_q;
-reg [31:0] sdr_scn0_q;
+reg [63:0] sdr_scn0_q;
 reg [63:0] sdr_road_q;
 reg [15:0] sdr_audio_q;
 wire [15:0] sdr_rom_data;
@@ -263,7 +263,7 @@ always_ff @(posedge clk) begin
             end
             1: begin
                 sdr_scn0_ack <= sdr_scn0_req;
-                sdr_scn0_q <= sdr_q[31:0];
+                sdr_scn0_q <= sdr_q;
             end
             2: begin
                 sdr_road_ack <= sdr_road_req;

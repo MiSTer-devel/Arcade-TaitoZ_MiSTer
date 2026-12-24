@@ -2,6 +2,7 @@
 [regions]
 maincpu = 0
 tc0100scn = 1
+tc0480scp = 1
 sprites = 2
 audiocpu = 3
 "ymsnd:adpcma" = 4
@@ -9,7 +10,10 @@ audiocpu = 3
 tc0150rod = 6
 sub = 7
 spritemap = 8
-user2 = { id = 9, crc = ["7245a6f6", "10728853", "643e8bfc"] }     # only these, in this order: sprite zoom
+user2 = [       # only these, in this order
+    { id = 9, crc = ["7245a6f6", "10728853", "643e8bfc"] },             # sprite zoom
+    { id = 10, crc = ["2ee9c404", "cd8ffd80", "2926bf27", "71217472"] } # priority of the layers, every game has one of them
+]
 
 # The first byte is game_t in rtl/system_consts.sv, it selects the hardware in rtl/game_board_config.sv.
 # There are only MRAs for games that are not commented out.
@@ -22,13 +26,15 @@ sci = "04 00"
 #nightstr = "05 00"
 #aquajack = "06 00"
 #spacegun = "07 00"
-#dblaxle = "08 00"
-#racingb = "09 00"
+dblaxle = "08 00"
+racingb = "09 00"
 
 [buttons]
 default.snes = "B,A,X,Y,Start,Select,L,R"
 default.game = "Btn1,Btn2,Btn3,Btn4,-,-,Start,Coin,Pause,SS"
 bshark = { snes = "B,A,Start,Select,L,R", game = "Fire,Warp,-,-,-,-,Start,Coin,Pause,SS" }
+dblaxle = { snes = "B,A,X,Y,R,L,Start,Select", game = "Accelerator,Brake,Nitro,Gear,Reverse,Center,Start,Coin,Pause,SS" }
+racingb = { snes = "B,A,X,Y,L,Start,Select", game = "Accelerator,Brake,Pit In,Gear,-,Center,Start,Coin,Pause,SS" }
 sci = { snes = "B,A,X,Y,R,L,Start,Select", game = "Accelerator,Brake,Nitro,Gear,Gun,Center,Start,Coin,Pause,SS" }
 
 # The images of rtl/gear_indicator.sv for <rom index="1">, like the shifter in the layouts of MAME. 16x32 pixels,
@@ -116,6 +122,8 @@ high = """
 # Used for _alternatives/_<PRETTY_NAME>/ subdirectories
 # Only parent machines need to be defined here
 bshark = "Battle Shark"
+dblaxle = "Double Axle"
+racingb = "Racing Beat"
 sci = "Special Criminal Investigation"
 
 [abbreviations]

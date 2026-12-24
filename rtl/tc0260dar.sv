@@ -47,7 +47,8 @@ module TC0260DAR(
 
 reg hb1, hb2, hb3, vb1, vb2, vb3;
 
-wire busy = ~ACCMODE ? (HBLANKn & VBLANKn & hb1 & hb2 & hb3 & vb1 & vb2 & vb3) : 0;
+// The last pixels of a line come 2 pixels after HBLANKn, the CPU has to wait for them too or they are black
+wire busy = ~ACCMODE ? ((HBLANKn | hb1 | hb2) & (VBLANKn | vb1 | vb2)) : 0;
 reg cpu_access;
 
 assign MDout = RDin;

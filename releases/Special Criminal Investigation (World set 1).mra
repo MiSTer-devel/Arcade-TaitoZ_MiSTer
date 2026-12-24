@@ -7,7 +7,7 @@
 	<rotation>horizontal</rotation>
 	<mameversion>277</mameversion>
 	<buttons default="B,A,X,Y,R,L,Start,Select" names="Accelerator,Brake,Nitro,Gear,Gun,Center,Start,Coin,Pause,SS"/>
-	<switches default="fffe">
+	<switches default="FE,FF">
 		<dip name="Cabinet" bits="0" values="1,0" ids="Cockpit,Upright"/>
 		<dip name="Unused" bits="1" values="1,0" ids="Off,On"/>
 		<dip name="Service Mode" bits="2" values="1,0" ids="Off,On"/>
@@ -72,8 +72,11 @@
 		<part crc="7245a6f6" name="c09-16.17"/>
 		<part crc="10728853" name="c09-17.24"/>
 		<part crc="643e8bfc" name="c09-18.25"/>
+		<!--Region: user2, Size: 256 bytes-->
+		<part>0a000100</part>
+		<part crc="cd8ffd80" name="c09-20.71"/>
 		<!--Unknown regions:-->
-		<!--Region 'user2': c09-20.71 (size=256, crc=cd8ffd80), c09-23.14 (size=256, crc=fbf81f30), c09-19_pal16l8b.ic67 (size=260, crc=a0608442), c09-21_pal20l8b.ic2 (size=324, crc=583f9214), c09-22_pal16l8b.ic3 (size=260, crc=b506d7a7), c09-24_pal20l8b.ic22 (size=324, crc=2ff83694), c09-25_pal20l8b.ic25 (size=324, crc=c69bf3fc), c09-26_pal16l8b.ic26 (size=260, crc=36a8eb27)-->
+		<!--Region 'user2': c09-23.14 (size=256, crc=fbf81f30), c09-19_pal16l8b.ic67 (size=260, crc=a0608442), c09-21_pal20l8b.ic2 (size=324, crc=583f9214), c09-22_pal16l8b.ic3 (size=260, crc=b506d7a7), c09-24_pal20l8b.ic22 (size=324, crc=2ff83694), c09-25_pal20l8b.ic25 (size=324, crc=c69bf3fc), c09-26_pal16l8b.ic26 (size=260, crc=36a8eb27)-->
 	</rom>
 	<rom index="1">
 		<!--Gear indicator: low, 16x32 pixels, 1 bit visible and 5 bits each of RGB-->

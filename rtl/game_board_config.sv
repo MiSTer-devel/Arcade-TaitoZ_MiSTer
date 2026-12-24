@@ -267,8 +267,13 @@ always_comb begin
         c.sub.open       = 16'h0021;
 
         c.shared_64k = 1'd1;
+        c.obj_level6 = 1'd1;
         c.io_swap = 1'd1;
+        c.cpu_16mhz = 1'd1;
+        c.io_gear_in0 = 1'd1;
         c.tilemap_480scp = 1'd1;
+        c.volume_z80 = 1'd1;
+        c.color_wait_blank = 1'd1;
 
         c.obj_mso = 1'd1;
         c.obj_rom_4m = 1'd1;
@@ -298,7 +303,11 @@ always_comb begin
         c.shared_64k = 1'd1;
         c.obj_level6 = 1'd1;
         c.io_swap = 1'd1;
+        c.cpu_16mhz = 1'd1;
+        c.io_gear_in0 = 1'd1;
         c.tilemap_480scp = 1'd1;
+        c.volume_z80 = 1'd1;
+        c.color_wait_blank = 1'd1;
 
         c.obj_mso = 1'd1;
         c.obj_rom_4m = 1'd1;

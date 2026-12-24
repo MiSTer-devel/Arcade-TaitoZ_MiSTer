@@ -320,7 +320,11 @@ class MRAGenerator:
                 # Process each region entry
                 for region_name, value in regions_data.items():
                     # Handle different formats of region specification
-                    if isinstance(value, dict):
+                    if isinstance(value, list):
+                        # ROMs of one region go to more than one: [{id = x, crc = [...]}, ...]
+                        for n, part in enumerate(value):
+                            region_map[f"{region_name}#{n}"] = {"id": part["id"], "swap": part.get("swap", False), "crc": part["crc"]}
+                    elif isinstance(value, dict):
                         # New format: {id = x, swap = y}
                         region_id = value.get("id")
                         swap = value.get("swap", False)
@@ -462,8 +466,8 @@ class MRAGenerator:
                 except Exception as e:
                     print(f"Error calculating default for dipswitch '{dipswitch.name}': {e}")
             
-            # Set the default attribute as a hex value without 0x prefix
-            switches.set("default", f"{default_value:x}")
+            # The MiSTer reads a list of bytes, the one with bit 0 first
+            switches.set("default", ",".join(f"{b:02X}" for b in default_value.to_bytes(2, "little")))
             
             # Second pass - process each dipswitch
             for dipswitch in self.machine.dipswitches:
@@ -632,11 +636,11 @@ class MRAGenerator:
         
         for rom in self.machine.roms:
             if rom.region:
-                wanted = self.region_map.get(rom.region, {}).get("crc")
-                if rom.region in self.region_map and (not wanted or rom.crc in wanted):
-                    if rom.region not in regions:
-                        regions[rom.region] = []
-                    regions[rom.region].append(rom)
+                # The entry that takes it, region#n if the region has a list of them
+                for name, info in self.region_map.items():
+                    if name.split("#")[0] == rom.region and (not info.get("crc") or rom.crc in info["crc"]):
+                        regions.setdefault(name, []).append(rom)
+                        break
                 else:
                     if rom.region not in unknown_regions:
                         unknown_regions[rom.region] = []
@@ -658,7 +662,7 @@ class MRAGenerator:
             region_id = region_info["id"]
             
             # Add comment with region name and size in decimal
-            comment_text = f"Region: {region_name}, Size: {total_size} bytes"
+            comment_text = f"Region: {region_name.split('#')[0]}, Size: {total_size} bytes"
             comment = ET.Comment(comment_text)
             roms_elem.append(comment)
             

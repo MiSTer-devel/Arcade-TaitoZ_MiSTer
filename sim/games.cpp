@@ -10,6 +10,7 @@
 #include "file_search.h"
 #include <string.h>
 #include <cstdio>
+#include <iterator>
 
 static const char *game_names[N_GAMES] = {"sci", "sciu", "sci_test"};
 static const char *board_names[N_BOARDS] = {"contcirc", "chasehq", "enforce", "bshark", "sci", "nightstr", "aquajack", "spacegun", "dblaxle", "racingb"};
@@ -48,6 +49,23 @@ static bool load_audio(const char *name)
     return true;
 }
 
+// The PROM that decides the priority of the layers
+static bool load_prio_prom(const char *name)
+{
+    std::vector<uint8_t> data;
+    auto &prom = gSimCore.mTop->rootp->sim_top__DOT__taitoz_inst__DOT__prio_prom.m_storage;
+    if (!g_fs.LoadFile(name, data) || data.size() != std::size(prom))
+    {
+        printf("Could not load priority prom %s\n", name);
+        return false;
+    }
+
+    for (size_t i = 0; i < data.size(); i++)
+        prom[i] = data[i] & 7;
+
+    return true;
+}
+
 // Four 16-bit ROMs that make a 64-bit word, the first one has the low bits
 static void load_sprites(const char *const (&names)[4])
 {
@@ -73,6 +91,7 @@ static void load_sci_common()
     g_fs.addSearchPath("../roms/sci.zip");
 
     load_audio("c09-34.31");
+    load_prio_prom("c09-20.71");
 
     gSimCore.mSDRAM->load_data("c09-33.6", SUB_ROM_SDR_BASE + 1, 2);
     gSimCore.mSDRAM->load_data("c09-32.5", SUB_ROM_SDR_BASE + 0, 2);

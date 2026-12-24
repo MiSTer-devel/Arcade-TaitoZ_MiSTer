@@ -4,9 +4,8 @@ import system_consts::*;
 // boards have different is selected with cfg, see game_board_config.sv. What the hardware does is in
 // docs/discoveries.md.
 //
-// Missing: the motor board of the moving cabinets. The boards other than S.C.I. and Battle Shark also need the
-// TC0480SCP and EEPROM, the TC0060DCA for the volume on the Z80, their own buttons, and the sprite chips of the
-// boards that do not have a TC0370MSO.
+// Missing: the motor board of the moving cabinets, and the network of Double Axle and Racing Beat. The boards that
+// have no TC0370MSO also need their own sprite chips and buttons, and Space Gun an EEPROM.
 
 module TaitoZ(
     input             clk,
@@ -48,7 +47,7 @@ module TaitoZ(
     input             sdr_cpu_ack,
 
     output     [26:0] sdr_scn0_addr,
-    input      [31:0] sdr_scn0_q,
+    input      [63:0] sdr_scn0_q,
     output            sdr_scn0_req,
     input             sdr_scn0_ack,
 
@@ -191,7 +190,7 @@ wire ss_run_sound = ss_run & ss_state != SST_RESTORE_RESET;
 
 wire main_ss_ready, main_ss_done, sub_ss_ready, sub_ss_done;
 wire obj_idle;           // The sprites that were read are drawn
-wire ce_12m;
+wire ce_cpu_steady;
 
 always_ff @(posedge clk) begin
     case (ss_state)
@@ -219,7 +218,7 @@ always_ff @(posedge clk) begin
 
         SST_RESTORE_WAIT_PAUSE: if (paused) ss_state <= SST_RESTORE_RESET;
 
-        SST_RESTORE_RESET: if (ce_12m) begin
+        SST_RESTORE_RESET: if (ce_cpu_steady) begin
             if (~&ss_reset_count) ss_reset_count <= ss_reset_count + 6'd1;
             if (&ss_reset_count & obj_idle) begin
                 ss_read <= 1;
@@ -296,6 +295,9 @@ auto_save_adaptor #(.N_BITS(89), .SS_IDX(SSIDX_GLOBAL)) regs_ss(
 //
 // Both CPUs have the same clock, because the TC0170ABT needs that. When a word of ROM is not there yet
 // both of them stop, and catch up later. So they do not see that the ROM is slower than on the board.
+//
+// It was measured at 12 MHz on S.C.I. The boards of Double Axle and Racing Beat have a 32 MHz crystal and 68000s
+// for 16 MHz.
 
 always_ff @(posedge clk) begin
     if (reset) paused <= 0;
@@ -304,14 +306,14 @@ end
 
 wire cpus_run = ~paused | ss_run;
 
-wire ce_dummy_6m;
+wire ce_cpu_half;
 jtframe_frac_cen #(2) cen_steady
 (
     .clk(clk),
     .cen_in(cpus_run),
-    .n(10'd172),
-    .m(10'd765),
-    .cen({ce_dummy_6m, ce_12m}),
+    .n(cfg.cpu_16mhz ? 10'd137 : 10'd172),
+    .m(cfg.cpu_16mhz ? 10'd457 : 10'd765),
+    .cen({ce_cpu_half, ce_cpu_steady}),
     .cenb()
 );
 
@@ -321,7 +323,7 @@ reg ce_cpu, ce_cpu_180;
 wire main_rom_wait, sub_rom_wait;
 
 always_ff @(posedge clk) begin
-    if (ce_12m) begin
+    if (ce_cpu_steady) begin
         ce_steady_count <= ce_steady_count + 10'd1;
     end
 
@@ -404,12 +406,12 @@ address_translator main_address_translator(
 );
 
 // The chips have DTACK low when they are not selected
-wire shared_main_dtack_n, scn0_dtack_n, color_dtack_n, obj_dtack_n, rod_dtack_n;
+wire shared_main_dtack_n, scn0_dtack_n, scp_dtack_n, color_dtack_n, obj_dtack_n, rod_dtack_n;
 assign cpu_dtack_n = main_ss_sel ? main_ss_dtack_n :
-                     ~main_decoded | shared_main_dtack_n | scn0_dtack_n | color_dtack_n | obj_dtack_n |
+                     ~main_decoded | shared_main_dtack_n | scn0_dtack_n | scp_dtack_n | color_dtack_n | obj_dtack_n |
                      (~MAIN_ROADn & rod_dtack_n);
 
-wire [15:0] rom_q, workram_q, shared_main_q, scn0_data_out, color_data_out, objram_q, rod_data_out;
+wire [15:0] rom_q, workram_q, shared_main_q, scn0_data_out, scp_data_out, color_data_out, objram_q, rod_data_out;
 wire [7:0]  io_data_out, adc_data_out;
 wire [3:0]  syt_cpu_dout;
 
@@ -422,7 +424,7 @@ always_comb begin
                   ~MAIN_SOUNDn ? { 12'hfff, syt_cpu_dout } :
                   ~ADCn    ? { 8'hff, adc_data_out } :
                   ~COLORn  ? color_data_out :
-                  ~SCREENn ? scn0_data_out :
+                  ~SCREENn ? (cfg.tilemap_480scp ? scp_data_out : scn0_data_out) :
                   ~OBJECTn ? objram_q :
                   ~MAIN_ROADn  ? rod_data_out :
                   16'hffff;
@@ -816,6 +818,12 @@ always_comb begin
     IN1 = { 2'b00, joystick_p1[4], gear_high, start[0], joystick_p1[9], 1'b0, joystick_p1[6] };
     IN2 = 8'd0;
 
+    // S.C.I. has its gun where this has the gear shift, and nothing where the reverse gear is
+    if (cfg.io_gear_in0) begin
+        IN0 = { joystick_p1[8], 1'b0, joystick_p1[5], 1'b0, coin[1:0], gear_high, 1'b0 };
+        IN1 = { 2'b00, joystick_p1[4], 1'b0, start[0], joystick_p1[9], 1'b0, joystick_p1[6] };
+    end
+
     // The directions are for the version of the game with a joystick, on the others they are only in its test
     if (cfg.io_shooter) begin
         IN0 = { 6'd0, coin[0], coin[1] };
@@ -1033,7 +1041,9 @@ sprite_draw #(.SS_IDX(SSIDX_OBJ_FB)) sprite_draw(
 );
 
 //////////////////////////////////
-//// SCREEN TC0100SCN
+//// SCREEN TC0100SCN or TC0480SCP
+//
+// Both have 64KB of RAM, a board has one of them
 wire [14:0] scn0_ram_addr;
 wire [15:0] scn0_ram_din;
 wire [15:0] scn0_ram_dout;
@@ -1042,6 +1052,10 @@ wire scn0_ram_ce_0_n;
 
 wire [14:0] scn0_dot_color;
 
+wire [14:0] scp_ram_addr;
+wire [15:0] scp_ram_dout;
+wire scp_ram_we_up_n, scp_ram_we_lo_n;
+
 wire [14:0] scn_ram_0_ss_addr;
 wire [15:0] scn_ram_0_ss_data;
 wire scn_ram_0_ss_lds_n, scn_ram_0_ss_uds_n;
@@ -1049,10 +1063,10 @@ wire scn_ram_0_ss_lds_n, scn_ram_0_ss_uds_n;
 m68k_ram_ss_adaptor #(.WIDTHAD(15), .SS_IDX(SSIDX_SCN_RAM_0)) scn_ram_0_ss(
     .clk,
 
-    .addr_in(scn0_ram_addr),
-    .lds_n_in(scn0_ram_ce_0_n | scn0_ram_we_lo_n),
-    .uds_n_in(scn0_ram_ce_0_n | scn0_ram_we_up_n),
-    .data_in(scn0_ram_dout),
+    .addr_in(cfg.tilemap_480scp ? scp_ram_addr : scn0_ram_addr),
+    .lds_n_in(cfg.tilemap_480scp ? scp_ram_we_lo_n : scn0_ram_ce_0_n | scn0_ram_we_lo_n),
+    .uds_n_in(cfg.tilemap_480scp ? scp_ram_we_up_n : scn0_ram_ce_0_n | scn0_ram_we_up_n),
+    .data_in(cfg.tilemap_480scp ? scp_ram_dout : scn0_ram_dout),
 
     .q(scn0_ram_din),
 
@@ -1080,7 +1094,10 @@ wire scn0_chip_dtack_n;
 wire SCN0n = SCREENn | cfg.tilemap_480scp;
 
 wire [20:0] scn0_rom_address;
-assign sdr_scn0_addr = SCN0_ROM_SDR_BASE[26:0] + { 6'b0, scn0_rom_address[20:0] };
+wire [22:0] scp_rom_address;
+wire scn0_rom_req, scp_rom_req;
+assign sdr_scn0_addr = SCN0_ROM_SDR_BASE[26:0] + (cfg.tilemap_480scp ? { 4'b0, scp_rom_address } : { 6'b0, scn0_rom_address });
+assign sdr_scn0_req = cfg.tilemap_480scp ? scp_rom_req : scn0_rom_req;
 
 TC0100SCN #(.SS_IDX(SSIDX_SCN_0)) scn0(
     .clk(clk),
@@ -1110,9 +1127,9 @@ TC0100SCN #(.SS_IDX(SSIDX_SCN_0)) scn0(
 
     // ROM interface
     .rom_address(scn0_rom_address),
-    .rom_req(sdr_scn0_req),
+    .rom_req(scn0_rom_req),
     .rom_ack(sdr_scn0_ack),
-    .rom_data(sdr_scn0_q),
+    .rom_data(sdr_scn0_q[31:0]),
 
     // Video interface
     .SC(scn0_dot_color),
@@ -1129,6 +1146,62 @@ TC0100SCN #(.SS_IDX(SSIDX_SCN_0)) scn0(
 );
 
 assign scn0_dtack_n = ~SCN0n & (&cpu_ds_n | scn0_chip_dtack_n);
+
+// No board was measured. The backgrounds are where MAME has them. The text is then one pixel right of MAME, which
+// has that pixel (set_offsets_tx) on the other boards with this chip, but not on these.
+localparam bit [8:0] SCP_HOFS = 9'd358, SCP_VOFS = 9'd254;
+
+wire SCPn = SCREENn | ~cfg.tilemap_480scp;
+wire scp_chip_dtack_n;
+wire [15:0] scp_dot_color;
+
+TC0480SCP #(.SS_IDX(SSIDX_480SCP)) tc0480scp(
+    .clk,
+    .ce(ce_pixel),
+
+    .reset,
+
+    // CPU interface
+    .VA(cpu_word_addr[17:0]),
+    .VDin(cpu_data_out),
+    .VDout(scp_data_out),
+    .LDSn(cpu_ds_n[0]),
+    .UDSn(cpu_ds_n[1]),
+    .CSn(SCPn | &cpu_ds_n),
+    .RW(cpu_rw),
+    .VDTACKn(scp_chip_dtack_n),
+
+    // RAM interface
+    .RA(scp_ram_addr),
+    .RADin(scn0_ram_din),
+    .RADout(scp_ram_dout),
+    .RWALn(scp_ram_we_lo_n),
+    .RWAHn(scp_ram_we_up_n),
+    .RADOEn(),
+
+    // ROM interface
+    .rom_address(scp_rom_address),
+    .rom_data(sdr_scn0_q),
+    .rom_req(scp_rom_req),
+    .rom_ack(sdr_scn0_ack),
+
+    .devils_bit(0),
+
+    // Video interface
+    .SD(scp_dot_color),
+    .HSYNn(),
+    .HBLNn(),
+    .VSYNn(),
+    .VBLNn(),
+    .HLDn(),
+    .VLDn(),
+    .OUHLDn(global_hcnt != SCP_HOFS),
+    .OUVLDn(global_vcnt != SCP_VOFS),
+
+    .ssbus(ssb[SSIDX_480SCP])
+);
+
+assign scp_dtack_n = ~SCPn & (&cpu_ds_n | scp_chip_dtack_n);
 
 //////////////////////////////////
 //// ROAD TC0150ROD
@@ -1212,20 +1285,44 @@ TC0150ROD #(.SS_IDX(SSIDX_ROAD)) tc0150rod(
 //////////////////////////////////
 //// PRIORITY
 //
-// From front to back: text, sprites with priority 0, road, sprites with priority 1, and the two other layers.
-// This is the PROM IC71 (C09-20). Bit 2 of the sprite control register is its A8.
+// A PROM selects the layer for every pixel, IC71 on S.C.I. (C09-20) and IC74 on Double Axle (C78-21). The wiring
+// is from sheet 15 of Double Axle's schematics. S.C.I. does what its PROM has with the same wiring, that was measured.
+//
+//    A1       the sprite pixel is transparent
+//    A2       priority bit of the sprite
+//    A3       RTB10, there is no road
+//    A4       RTB11 of the road. It is not known what that is, here it is always 0. Only the PROM of Racing Beat uses
+//             it, to have the road in front of layer 4
+//    A7-A5    SCB15-13. TC0100SCN: 01x is the text. TC0480SCP: 1 to 4 for the backgrounds from back to front, 5 is the text
+//    A8       bit 2 of the sprite control register
+//
+//    Q2, Q1   0: tilemaps, 1: road, 2: sprites
+//    Q3       bit 2 of the road's color. Bit 3 is 0, and bits 10 and 11 are 1
 
-wire scn0_is_text = scn0_dot_color[14:13] == 2'b01 & ~cfg.tilemap_480scp;
-wire only_scn = scn0_is_text | obj_ctrl[2];
-wire road_drawn = ~road_color[10] & ~cfg.no_road;
-wire show_obj = ~only_scn & cfg.obj_mso & obj_color[3:0] != 4'd0 & ~(obj_behind & road_drawn);
-wire show_road = ~only_scn & road_drawn;
+(* ramstyle = "MLAB, no_rw_check" *) reg [2:0] prio_prom[256] /* verilator public_flat */;
+reg [2:0] prio_q;
 
-// Bits 3 and 2 are always 01 when they come from the TC0150ROD
+wire [7:0] prio_addr = {
+    obj_ctrl[2],
+    cfg.tilemap_480scp ? scp_dot_color[15:13] : scn0_dot_color[14:12],
+    1'b0,
+    road_color[10] | cfg.no_road,
+    obj_behind,
+    obj_color[3:0] == 4'd0 | ~cfg.obj_mso
+};
+
+always_ff @(posedge clk) begin
+    if (bram_wr & |(bram_addr & PRIO_PROM_BLOCK_BASE[23:0])) prio_prom[bram_addr[7:0]] <= bram_data[2:0];
+    prio_q <= prio_prom[prio_addr];
+end
+
+wire show_obj = prio_q[1:0] == 2'd2;
+wire show_road = prio_q[1:0] == 2'd1;
+
 wire [1:0] road_bank = cfg.road_bank_ctrl ? cpu_ctrl[7:6] : cfg.road_bank;
-wire       road_bit2 = cfg.road_alt_colors ? road_color[1:0] == 2'd0 : road_color[2];
+wire       road_bit2 = cfg.road_alt_colors ? road_color[1:0] == 2'd0 : prio_q[2];
 
-wire [11:0] tilemap_color = cfg.tilemap_480scp ? 12'd0 : scn0_dot_color[11:0];
+wire [11:0] tilemap_color = cfg.tilemap_480scp ? scp_dot_color[11:0] : scn0_dot_color[11:0];
 wire [11:0] dot_color = show_obj ? obj_color :
                         show_road ? { road_bank, road_color[9:3], road_bit2, road_color[1:0] } : tilemap_color;
 
@@ -1404,8 +1501,8 @@ TC0260DAR tc0260dar(
     .CS(color_select2),
     .DTACKn(dar_chip_dtack_n),
 
-    // The CPU does not wait for blanking
-    .ACCMODE(1),
+    // The CPU does not wait for blanking on S.C.I. (measured), it does on Double Axle (pin 22 is grounded)
+    .ACCMODE(~cfg.color_wait_blank),
 
     // Video Input
     .HBLANKn(~global_hblank),
@@ -1614,7 +1711,7 @@ jt10 jt10(
 
 TC0140SYT #(.SS_IDX(SSIDX_SYT)) tc0140syt(
     .clk,
-    .ce_12m,
+    .ce_12m(ce_cpu_steady),
     .ce_4m,
 
     .RESn(~reset), // FIXME
@@ -1662,8 +1759,9 @@ TC0140SYT #(.SS_IDX(SSIDX_SYT)) tc0140syt(
     .ssbus(ssb[SSIDX_SYT])
 );
 
-// The TC0060DCA of a board without a sound CPU. Each channel of the YM2610 has a volume for each side: the right
-// one and then the left one, first for its left channel and then for its right one
+// The TC0060DCA, on the sub CPU of a board without a sound CPU, or on the Z80 at E400-E403. Each channel of the
+// YM2610 has a volume for each side: the right one and then the left one, first for its left channel and then for
+// its right one
 reg  [7:0] volume[4];
 wire [31:0] ss_volume;
 wire ss_volume_wr;
@@ -1678,6 +1776,7 @@ auto_save_adaptor #(.N_BITS(32), .SS_IDX(SSIDX_VOLUME)) volume_ss(
 
 always_ff @(posedge clk) begin
     if (~SUB_VOLUMEn & ~sub_ds_n[0] & ~sub_rw & ~sub_addr[2]) volume[sub_addr[1:0]] <= sub_data_out[7:0];
+    if (cfg.volume_z80 & ~ss_hold & ~SNMREQn & ~SNWRn & SND_ADD[15:2] == 14'h3900) volume[SND_ADD[1:0]] <= z80_dout;
     if (ss_volume_wr) { volume[3], volume[2], volume[1], volume[0] } <= ss_volume;
     if (reset) volume <= '{ default: 8'd0 };
 end
@@ -1691,7 +1790,8 @@ audio_mix audio_mix(
     .fm_right(audio_right),
     .psg(psg_snd),
 
-    .use_volume(cfg.sub.volume != NOT_THERE),
+    .use_volume(cfg.sub.volume != NOT_THERE | cfg.volume_z80),
+    .volume_low_gain(cfg.volume_z80),
     .volume,
 
     .output_left(audio_out_left),

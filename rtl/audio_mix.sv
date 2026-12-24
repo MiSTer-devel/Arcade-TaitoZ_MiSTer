@@ -10,6 +10,7 @@ module audio_mix(
 
     // Of a TC0060DCA: left channel to the right, left to the left, right to the right, right to the left
     input               use_volume,
+    input               volume_low_gain,
     input        [ 7:0] volume[4],
 
     output reg signed [15:0] output_left,
@@ -82,12 +83,14 @@ function automatic bit signed [15:0] mix(input signed [15:0] fm, input [9:0] psg
     return sum > 20'sd32767 ? 16'sh7fff : sum < -20'sd32768 ? 16'sh8000 : sum[15:0];
 endfunction
 
-// About as loud as MAME. The joystick version of Battle Shark gets close to the limits with that
+// About as loud as MAME. The joystick version of Battle Shark gets close to the limits with that. Double Axle and
+// Racing Beat set the volume higher than Battle Shark, they need the low gain.
 function automatic bit signed [15:0] pan(input signed [15:0] fm_a, input signed [15:0] fm_b, input [7:0] volume_a, input [7:0] volume_b,
-                                         input [9:0] psg_in);
+                                         input [9:0] psg_in, input low_gain);
     bit signed [27:0] sum;
     sum = 28'(fm_a) * 28'(signed'({ 1'b0, volume_a })) + 28'(fm_b) * 28'(signed'({ 1'b0, volume_b }));
-    sum = ((sum + (sum <<< 1)) >>> 4) + 28'(signed'({ 2'b0, psg_in, 4'd0 })) + 28'(signed'({ 3'b0, psg_in, 3'd0 }));
+    sum = low_gain ? sum >>> 3 : (sum + (sum <<< 1)) >>> 4;
+    sum = sum + 28'(signed'({ 2'b0, psg_in, 4'd0 })) + 28'(signed'({ 3'b0, psg_in, 3'd0 }));
     return sum > 28'sd32767 ? 16'sh7fff : sum < -28'sd32768 ? 16'sh8000 : sum[15:0];
 endfunction
 
@@ -102,8 +105,8 @@ always @(posedge clk) begin
         fm_left_final <= stage2_out_l;
         fm_right_final <= stage2_out_r;
 
-        output_left <= use_volume ? pan(fm_left_final, fm_right_final, volume[1], volume[3], psg) : mix(fm_left_final, psg);
-        output_right <= use_volume ? pan(fm_left_final, fm_right_final, volume[0], volume[2], psg) : mix(fm_right_final, psg);
+        output_left <= use_volume ? pan(fm_left_final, fm_right_final, volume[1], volume[3], psg, volume_low_gain) : mix(fm_left_final, psg);
+        output_right <= use_volume ? pan(fm_left_final, fm_right_final, volume[0], volume[2], psg, volume_low_gain) : mix(fm_right_final, psg);
     end
 end
 

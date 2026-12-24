@@ -1287,7 +1287,7 @@ module jt12_reg (
       case (auto_ss_state_idx)
         0: begin
           fb_II <= auto_ss_data_in[2:0];
-          ch6op <= auto_ss_data_in[5];
+          ch6op <= auto_ss_data_in[8];
         end
         default: begin
         end
@@ -1378,8 +1378,9 @@ module jt12_reg (
     if (auto_ss_wr && device_match) begin
       case (auto_ss_state_idx)
         0: begin
-          cur_op <= auto_ss_data_in[4:3];
-          zero   <= auto_ss_data_in[6];
+          cur_ch <= auto_ss_data_in[5:3];
+          cur_op <= auto_ss_data_in[7:6];
+          zero   <= auto_ss_data_in[9];
         end
         default: begin
         end
@@ -1394,7 +1395,7 @@ module jt12_reg (
     if (auto_ss_rd && device_match) begin
       case (auto_ss_state_idx)
         0: begin
-          auto_ss_local_data_out[6:0] = {zero, ch6op, cur_op, fb_II};
+          auto_ss_local_data_out[9:0] = {zero, ch6op, cur_op, cur_ch, fb_II};
           auto_ss_local_ack           = 1'b1;
         end
         default: begin
@@ -2043,60 +2044,70 @@ reg     irq_zero_en, irq_brdy_en, irq_eos_en,
           astart_b <= auto_ss_data_in[31:16];
         end
         2: begin
-          value_A <= auto_ss_data_in[9:0];
-          pcm     <= auto_ss_data_in[18:10];
-          aeg_b   <= auto_ss_data_in[26:19];
+          fnum_ch3op1 <= auto_ss_data_in[10:0];
+          fnum_ch3op2 <= auto_ss_data_in[21:11];
         end
         3: begin
-          aon_a  <= auto_ss_data_in[7:0];
-          ch_din <= auto_ss_data_in[15:8];
-          lracl  <= auto_ss_data_in[23:16];
-          op_din <= auto_ss_data_in[31:24];
+          fnum_ch3op3 <= auto_ss_data_in[10:0];
+          value_A     <= auto_ss_data_in[20:11];
+          pcm         <= auto_ss_data_in[29:21];
         end
         4: begin
-          selected_register <= auto_ss_data_in[7:0];
-          value_B           <= auto_ss_data_in[15:8];
-          flag_ctl          <= auto_ss_data_in[22:16];
-          flag_mask         <= auto_ss_data_in[29:23];
+          aeg_b  <= auto_ss_data_in[7:0];
+          aon_a  <= auto_ss_data_in[15:8];
+          ch_din <= auto_ss_data_in[23:16];
+          lracl  <= auto_ss_data_in[31:24];
         end
         5: begin
-          up_opreg     <= auto_ss_data_in[6:0];
-          atl_a        <= auto_ss_data_in[12:7];
-          latch_fnum   <= auto_ss_data_in[18:13];
-          block_ch3op1 <= auto_ss_data_in[26:24];
-          block_ch3op2 <= auto_ss_data_in[29:27];
+          op_din            <= auto_ss_data_in[7:0];
+          selected_register <= auto_ss_data_in[15:8];
+          value_B           <= auto_ss_data_in[23:16];
+          flag_ctl          <= auto_ss_data_in[30:24];
         end
         6: begin
-          block_ch3op3 <= auto_ss_data_in[2:0];
-          lfo_freq     <= auto_ss_data_in[5:3];
-          up_addr      <= auto_ss_data_in[8:6];
-          up_ch        <= auto_ss_data_in[11:9];
-          up_chreg     <= auto_ss_data_in[14:12];
-          up_lracl     <= auto_ss_data_in[17:15];
-          alr_b        <= auto_ss_data_in[19:18];
-          div_setting  <= auto_ss_data_in[21:20];
-          up_op        <= auto_ss_data_in[23:22];
-          acmd_on_b    <= auto_ss_data_in[24];
-          acmd_rep_b   <= auto_ss_data_in[25];
-          acmd_rst_b   <= auto_ss_data_in[26];
-          acmd_up_b    <= auto_ss_data_in[27];
-          clr_flag_B   <= auto_ss_data_in[28];
-          csm          <= auto_ss_data_in[29];
-          effect       <= auto_ss_data_in[30];
-          eg_stop      <= auto_ss_data_in[31];
+          flag_mask  <= auto_ss_data_in[6:0];
+          up_opreg   <= auto_ss_data_in[13:7];
+          atl_a      <= auto_ss_data_in[19:14];
+          latch_fnum <= auto_ss_data_in[25:20];
         end
         7: begin
-          fast_timers <= auto_ss_data_in[0];
-          lfo_en      <= auto_ss_data_in[1];
-          part        <= auto_ss_data_in[2];
-          pcm_en      <= auto_ss_data_in[3];
-          pcm_wr      <= auto_ss_data_in[4];
-          pg_stop     <= auto_ss_data_in[5];
-          psg_wr_n    <= auto_ss_data_in[6];
-          up_aon      <= auto_ss_data_in[7];
-          up_end      <= auto_ss_data_in[8];
-          up_keyon    <= auto_ss_data_in[9];
-          up_start    <= auto_ss_data_in[10];
+          block_ch3op1 <= auto_ss_data_in[2:0];
+          block_ch3op2 <= auto_ss_data_in[5:3];
+          block_ch3op3 <= auto_ss_data_in[8:6];
+          lfo_freq     <= auto_ss_data_in[11:9];
+          up_addr      <= auto_ss_data_in[14:12];
+          up_ch        <= auto_ss_data_in[17:15];
+          up_chreg     <= auto_ss_data_in[20:18];
+          up_lracl     <= auto_ss_data_in[23:21];
+          alr_b        <= auto_ss_data_in[25:24];
+          div_setting  <= auto_ss_data_in[27:26];
+          up_op        <= auto_ss_data_in[29:28];
+          acmd_on_b    <= auto_ss_data_in[30];
+          acmd_rep_b   <= auto_ss_data_in[31];
+        end
+        8: begin
+          acmd_rst_b   <= auto_ss_data_in[0];
+          acmd_up_b    <= auto_ss_data_in[1];
+          clr_flag_A   <= auto_ss_data_in[2];
+          clr_flag_B   <= auto_ss_data_in[3];
+          csm          <= auto_ss_data_in[4];
+          effect       <= auto_ss_data_in[5];
+          eg_stop      <= auto_ss_data_in[6];
+          enable_irq_A <= auto_ss_data_in[7];
+          enable_irq_B <= auto_ss_data_in[8];
+          fast_timers  <= auto_ss_data_in[9];
+          lfo_en       <= auto_ss_data_in[10];
+          load_A       <= auto_ss_data_in[11];
+          load_B       <= auto_ss_data_in[12];
+          part         <= auto_ss_data_in[13];
+          pcm_en       <= auto_ss_data_in[14];
+          pcm_wr       <= auto_ss_data_in[15];
+          pg_stop      <= auto_ss_data_in[16];
+          psg_wr_n     <= auto_ss_data_in[17];
+          up_aon       <= auto_ss_data_in[18];
+          up_end       <= auto_ss_data_in[19];
+          up_keyon     <= auto_ss_data_in[20];
+          up_start     <= auto_ss_data_in[21];
         end
         default: begin
         end
@@ -2115,11 +2126,11 @@ reg     irq_zero_en, irq_brdy_en, irq_eos_en,
       busy_cnt <= 0;
     end else if (auto_ss_wr && device_match) begin
       case (auto_ss_state_idx)
-        5: begin
-          busy_cnt <= auto_ss_data_in[23:19];
+        6: begin
+          busy_cnt <= auto_ss_data_in[30:26];
         end
-        7: begin
-          busy <= auto_ss_data_in[11];
+        8: begin
+          busy <= auto_ss_data_in[22];
         end
         default: begin
         end
@@ -2148,31 +2159,27 @@ reg     irq_zero_en, irq_brdy_en, irq_eos_en,
           auto_ss_local_ack            = 1'b1;
         end
         2: begin
-          auto_ss_local_data_out[26:0] = {aeg_b, pcm, value_A};
+          auto_ss_local_data_out[21:0] = {fnum_ch3op2, fnum_ch3op1};
           auto_ss_local_ack            = 1'b1;
         end
         3: begin
-          auto_ss_local_data_out[31:0] = {op_din, lracl, ch_din, aon_a};
+          auto_ss_local_data_out[29:0] = {pcm, value_A, fnum_ch3op3};
           auto_ss_local_ack            = 1'b1;
         end
         4: begin
-          auto_ss_local_data_out[29:0] = {flag_mask, flag_ctl, value_B, selected_register};
+          auto_ss_local_data_out[31:0] = {lracl, ch_din, aon_a, aeg_b};
           auto_ss_local_ack            = 1'b1;
         end
         5: begin
-          auto_ss_local_data_out[29:0] = {
-            block_ch3op2, block_ch3op1, busy_cnt, latch_fnum, atl_a, up_opreg
-          };
-          auto_ss_local_ack = 1'b1;
+          auto_ss_local_data_out[30:0] = {flag_ctl, value_B, selected_register, op_din};
+          auto_ss_local_ack            = 1'b1;
         end
         6: begin
+          auto_ss_local_data_out[30:0] = {busy_cnt, latch_fnum, atl_a, up_opreg, flag_mask};
+          auto_ss_local_ack            = 1'b1;
+        end
+        7: begin
           auto_ss_local_data_out[31:0] = {
-            eg_stop,
-            effect,
-            csm,
-            clr_flag_B,
-            acmd_up_b,
-            acmd_rst_b,
             acmd_rep_b,
             acmd_on_b,
             up_op,
@@ -2183,12 +2190,14 @@ reg     irq_zero_en, irq_brdy_en, irq_eos_en,
             up_ch,
             up_addr,
             lfo_freq,
-            block_ch3op3
+            block_ch3op3,
+            block_ch3op2,
+            block_ch3op1
           };
           auto_ss_local_ack = 1'b1;
         end
-        7: begin
-          auto_ss_local_data_out[11:0] = {
+        8: begin
+          auto_ss_local_data_out[22:0] = {
             busy,
             up_start,
             up_keyon,
@@ -2199,8 +2208,19 @@ reg     irq_zero_en, irq_brdy_en, irq_eos_en,
             pcm_wr,
             pcm_en,
             part,
+            load_B,
+            load_A,
             lfo_en,
-            fast_timers
+            fast_timers,
+            enable_irq_B,
+            enable_irq_A,
+            eg_stop,
+            effect,
+            csm,
+            clr_flag_B,
+            clr_flag_A,
+            acmd_up_b,
+            acmd_rst_b
           };
           auto_ss_local_ack = 1'b1;
         end
@@ -2377,6 +2397,9 @@ module jt12_timer #(
         0: begin
           load_l <= auto_ss_data_in[1];
         end
+        1: begin
+          cnt <= auto_ss_data_in[CW-1:0];
+        end
         default: begin
         end
       endcase
@@ -2395,6 +2418,13 @@ module jt12_timer #(
       end
     end
     if (auto_ss_wr && device_match) begin
+      case (auto_ss_state_idx)
+        2: begin
+          free_cnt <= auto_ss_data_in[FW-1:0];
+        end
+        default: begin
+        end
+      endcase
     end
   end
 
@@ -2407,6 +2437,14 @@ module jt12_timer #(
         0: begin
           auto_ss_data_out[1:0] = {load_l, flag};
           auto_ss_ack           = 1'b1;
+        end
+        1: begin
+          auto_ss_data_out[CW-1:0] = cnt;
+          auto_ss_ack              = 1'b1;
+        end
+        2: begin
+          auto_ss_data_out[FW-1:0] = free_cnt;
+          auto_ss_ack              = 1'b1;
         end
         default: begin
         end
@@ -6121,6 +6159,27 @@ module jt10_adpcm (
           sign2 <= auto_ss_data_in[21];
           sign3 <= auto_ss_data_in[22];
         end
+        2: begin
+          inc4 <= auto_ss_data_in[sigw-1:0];
+        end
+        3: begin
+          x1 <= auto_ss_data_in[sigw-1:0];
+        end
+        4: begin
+          x2 <= auto_ss_data_in[sigw-1:0];
+        end
+        5: begin
+          x3 <= auto_ss_data_in[sigw-1:0];
+        end
+        6: begin
+          x4 <= auto_ss_data_in[sigw-1:0];
+        end
+        7: begin
+          x5 <= auto_ss_data_in[sigw-1:0];
+        end
+        8: begin
+          x6 <= auto_ss_data_in[sigw-1:0];
+        end
         default: begin
         end
       endcase
@@ -6166,6 +6225,34 @@ module jt10_adpcm (
         1: begin
           auto_ss_local_data_out[22:0] = {sign3, sign2, chon4, chon3, chon2, step6, step5, step4};
           auto_ss_local_ack            = 1'b1;
+        end
+        2: begin
+          auto_ss_local_data_out[sigw-1:0] = inc4;
+          auto_ss_local_ack                = 1'b1;
+        end
+        3: begin
+          auto_ss_local_data_out[sigw-1:0] = x1;
+          auto_ss_local_ack                = 1'b1;
+        end
+        4: begin
+          auto_ss_local_data_out[sigw-1:0] = x2;
+          auto_ss_local_ack                = 1'b1;
+        end
+        5: begin
+          auto_ss_local_data_out[sigw-1:0] = x3;
+          auto_ss_local_ack                = 1'b1;
+        end
+        6: begin
+          auto_ss_local_data_out[sigw-1:0] = x4;
+          auto_ss_local_ack                = 1'b1;
+        end
+        7: begin
+          auto_ss_local_data_out[sigw-1:0] = x5;
+          auto_ss_local_ack                = 1'b1;
+        end
+        8: begin
+          auto_ss_local_data_out[sigw-1:0] = x6;
+          auto_ss_local_ack                = 1'b1;
         end
         default: begin
         end
@@ -7196,6 +7283,24 @@ module jt10_adpcmb (
           sign_data4 <= auto_ss_data_in[11];
           sign_data5 <= auto_ss_data_in[12];
         end
+        1: begin
+          d3 <= auto_ss_data_in[xw-1:0];
+        end
+        2: begin
+          d4 <= auto_ss_data_in[xw-1:0];
+        end
+        3: begin
+          next_step3 <= auto_ss_data_in[stepw+2-1:0];
+        end
+        4: begin
+          next_x5 <= auto_ss_data_in[xw-1:0];
+        end
+        5: begin
+          step1 <= auto_ss_data_in[stepw-1:0];
+        end
+        6: begin
+          x1 <= auto_ss_data_in[xw-1:0];
+        end
         default: begin
         end
       endcase
@@ -7257,6 +7362,30 @@ module jt10_adpcmb (
           };
           auto_ss_ack = 1'b1;
         end
+        1: begin
+          auto_ss_data_out[xw-1:0] = d3;
+          auto_ss_ack              = 1'b1;
+        end
+        2: begin
+          auto_ss_data_out[xw-1:0] = d4;
+          auto_ss_ack              = 1'b1;
+        end
+        3: begin
+          auto_ss_data_out[stepw+2-1:0] = next_step3;
+          auto_ss_ack                   = 1'b1;
+        end
+        4: begin
+          auto_ss_data_out[xw-1:0] = next_x5;
+          auto_ss_ack              = 1'b1;
+        end
+        5: begin
+          auto_ss_data_out[stepw-1:0] = step1;
+          auto_ss_ack                 = 1'b1;
+        end
+        6: begin
+          auto_ss_data_out[xw-1:0] = x1;
+          auto_ss_ack              = 1'b1;
+        end
         default: begin
         end
       endcase
@@ -7305,8 +7434,20 @@ module jt10_adpcm_div #(
   always @(posedge clk or negedge rst_n)
     if (!rst_n) begin
       cycle <= 'd0;
-    end else
-    if (auto_ss_wr && device_match) begin
+    end else if (auto_ss_wr && device_match) begin
+      case (auto_ss_state_idx)
+        0: begin
+          cycle <= auto_ss_data_in[DW-1:0];
+        end
+        1: begin
+          d <= auto_ss_data_in[DW-1:0];
+        end
+        2: begin
+          r <= auto_ss_data_in[DW-1:0];
+        end
+        default: begin
+        end
+      endcase
     end else if (cen) begin
       if (start) begin
         cycle <= {DW{1'b1}};
@@ -7327,6 +7468,22 @@ module jt10_adpcm_div #(
     auto_ss_data_out = 32'h0;
     auto_ss_ack      = 1'b0;
     if (auto_ss_rd && device_match) begin
+      case (auto_ss_state_idx)
+        0: begin
+          auto_ss_data_out[DW-1:0] = cycle;
+          auto_ss_ack              = 1'b1;
+        end
+        1: begin
+          auto_ss_data_out[DW-1:0] = d;
+          auto_ss_ack              = 1'b1;
+        end
+        2: begin
+          auto_ss_data_out[DW-1:0] = r;
+          auto_ss_ack              = 1'b1;
+        end
+        default: begin
+        end
+      endcase
     end
   end
 
@@ -7391,6 +7548,13 @@ module jt10_adpcmb_interpol (
       adv2 <= {adv2[stages-2:0], cen55 & adv};  // give some time to get the data from memory
     end
     if (auto_ss_wr && device_match) begin
+      case (auto_ss_state_idx)
+        4: begin
+          adv2 <= auto_ss_data_in[stages-1:0];
+        end
+        default: begin
+        end
+      endcase
     end
   end
 
@@ -7499,6 +7663,10 @@ module jt10_adpcmb_interpol (
         3: begin
           auto_ss_local_data_out[10:0] = {step_sign, start_div, next_step_sign, pre_dn, deltan};
           auto_ss_local_ack            = 1'b1;
+        end
+        4: begin
+          auto_ss_local_data_out[stages-1:0] = adv2;
+          auto_ss_local_ack                  = 1'b1;
         end
         default: begin
         end
@@ -7890,6 +8058,16 @@ module jt12_single_acc #(
       if (zero) snd <= acc;
     end
     if (auto_ss_wr && device_match) begin
+      case (auto_ss_state_idx)
+        0: begin
+          acc <= auto_ss_data_in[wout-1:0];
+        end
+        1: begin
+          snd <= auto_ss_data_in[wout-1:0];
+        end
+        default: begin
+        end
+      endcase
     end
   end
 
@@ -7898,6 +8076,18 @@ module jt12_single_acc #(
     auto_ss_data_out = 32'h0;
     auto_ss_ack      = 1'b0;
     if (auto_ss_rd && device_match) begin
+      case (auto_ss_state_idx)
+        0: begin
+          auto_ss_data_out[wout-1:0] = acc;
+          auto_ss_ack                = 1'b1;
+        end
+        1: begin
+          auto_ss_data_out[wout-1:0] = snd;
+          auto_ss_ack                = 1'b1;
+        end
+        default: begin
+        end
+      endcase
     end
   end
 
@@ -8270,6 +8460,9 @@ module jt49_div #(
         0: begin
           div <= auto_ss_data_in[0];
         end
+        1: begin
+          count <= auto_ss_data_in[W-1:0];
+        end
         default: begin
         end
       endcase
@@ -8291,6 +8484,10 @@ module jt49_div #(
         0: begin
           auto_ss_data_out[0] = div;
           auto_ss_ack         = 1'b1;
+        end
+        1: begin
+          auto_ss_data_out[W-1:0] = count;
+          auto_ss_ack             = 1'b1;
         end
         default: begin
         end
@@ -9309,6 +9506,21 @@ module jt12_pcm_interpol #(
           sign        <= auto_ss_data_in[1];
           start_div   <= auto_ss_data_in[2];
         end
+        1: begin
+          dn <= auto_ss_data_in[stepw-1:0];
+        end
+        2: begin
+          dx <= auto_ss_data_in[DW-1:0];
+        end
+        3: begin
+          pcmlast <= auto_ss_data_in[DW-1:0];
+        end
+        4: begin
+          pcmnew <= auto_ss_data_in[DW-1:0];
+        end
+        5: begin
+          pre_dn <= auto_ss_data_in[stepw-1:0];
+        end
         default: begin
         end
       endcase
@@ -9340,6 +9552,13 @@ module jt12_pcm_interpol #(
       end
     end
     if (auto_ss_wr && device_match) begin
+      case (auto_ss_state_idx)
+        6: begin
+          pcminter <= auto_ss_data_in[DW-1:0];
+        end
+        default: begin
+        end
+      endcase
     end
   end
 
@@ -9350,6 +9569,13 @@ module jt12_pcm_interpol #(
   always @(posedge clk) begin
     if (cen55) pcmout <= pcminter;
     if (auto_ss_wr && device_match) begin
+      case (auto_ss_state_idx)
+        7: begin
+          pcmout <= auto_ss_data_in[DW-1:0];
+        end
+        default: begin
+        end
+      endcase
     end
   end
 
@@ -9362,6 +9588,34 @@ module jt12_pcm_interpol #(
         0: begin
           auto_ss_local_data_out[2:0] = {start_div, sign, last_pcm_wr};
           auto_ss_local_ack           = 1'b1;
+        end
+        1: begin
+          auto_ss_local_data_out[stepw-1:0] = dn;
+          auto_ss_local_ack                 = 1'b1;
+        end
+        2: begin
+          auto_ss_local_data_out[DW-1:0] = dx;
+          auto_ss_local_ack              = 1'b1;
+        end
+        3: begin
+          auto_ss_local_data_out[DW-1:0] = pcmlast;
+          auto_ss_local_ack              = 1'b1;
+        end
+        4: begin
+          auto_ss_local_data_out[DW-1:0] = pcmnew;
+          auto_ss_local_ack              = 1'b1;
+        end
+        5: begin
+          auto_ss_local_data_out[stepw-1:0] = pre_dn;
+          auto_ss_local_ack                 = 1'b1;
+        end
+        6: begin
+          auto_ss_local_data_out[DW-1:0] = pcminter;
+          auto_ss_local_ack              = 1'b1;
+        end
+        7: begin
+          auto_ss_local_data_out[DW-1:0] = pcmout;
+          auto_ss_local_ack              = 1'b1;
         end
         default: begin
         end

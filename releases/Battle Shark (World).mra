@@ -7,7 +7,7 @@
 	<rotation>horizontal</rotation>
 	<mameversion>277</mameversion>
 	<buttons default="B,A,Start,Select,L,R" names="Fire,Warp,-,-,-,-,Start,Coin,Pause,SS"/>
-	<switches default="f7ff">
+	<switches default="FF,F7">
 		<dip name="Mirror screen" bits="0" values="1,0" ids="Off,On"/>
 		<dip name="Unused" bits="1" values="1,0" ids="Off,On"/>
 		<dip name="Service Mode" bits="2" values="1,0" ids="Off,On"/>
@@ -71,7 +71,10 @@
 		<part crc="7245a6f6" name="c34_18.22"/>
 		<part crc="10728853" name="c34_21.7"/>
 		<part crc="643e8bfc" name="c34_22.8"/>
+		<!--Region: user2, Size: 256 bytes-->
+		<part>0a000100</part>
+		<part crc="2ee9c404" name="c34_19.72"/>
 		<!--Unknown regions:-->
-		<!--Region 'user2': c34_19.72 (size=256, crc=2ee9c404), c34_20.89 (size=256, crc=fbf81f30)-->
+		<!--Region 'user2': c34_20.89 (size=256, crc=fbf81f30)-->
 	</rom>
 </misterromdescription>

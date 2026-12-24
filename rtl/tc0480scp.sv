@@ -122,8 +122,11 @@ typedef enum bit [4:0]
     BG3_ATTRIB1
 } access_state_t;
 
+// The fetches of the layers are 4 pixels after each other, and so are the first pixels that they draw. Each layer
+// starts to count (READ_DELAY) with its first fetch, or that would be for the second tile of the line.
 module tc0480scp_counter #(
-    parameter READAHEAD=0
+    parameter READAHEAD=0,
+    parameter READ_DELAY=0
     )
 (
     input clk,
@@ -165,7 +168,7 @@ wire [9:0] ystart = ybase[9:0] + yofs[9:0];
 
 always_ff @(posedge clk) begin
     if (ce) begin
-        xcnt0 <= xcnt0 + { 10'd0, ~xzoom };
+        if (readcnt + 8'd1 > 8'(READ_DELAY)) xcnt0 <= xcnt0 + { 10'd0, ~xzoom };
 
         if (readcnt == 8'(READAHEAD)) begin
             xcnt1 <= xcnt1 + { 10'd0, ~xzoom };
@@ -402,7 +405,7 @@ wire [63:0] rom_data_deswizzle =
 
 generate
 for (bg_index = 0; bg_index < 4; bg_index = bg_index + 1) begin:bg_layers
-    tc0480scp_counter #(.READAHEAD(32 + (bg_index * 4))) bg_counter(
+    tc0480scp_counter #(.READAHEAD(32 + (bg_index * 4)), .READ_DELAY(bg_index * 4)) bg_counter(
         .clk,
         .ce,
         .line_next,
@@ -575,10 +578,8 @@ always_comb begin
 
         FG0_ATTRIB_0,
         FG0_ATTRIB_1: begin
-            if (ctrl_wide)
-                ram_addr = fg0_addr + { 3'b0, fg0_ycnt[7:3], fg0_xcnt_read[9:3], 1'b0 };
-            else
-                ram_addr = fg0_addr + { 3'b0, fg0_ycnt[8:3], fg0_xcnt_read[8:3], 1'b0 };
+            // Always 64x64, also with wide backgrounds (from the text of Racing Beat)
+            ram_addr = fg0_addr + { 3'b0, fg0_ycnt[8:3], fg0_xcnt_read[8:3], 1'b0 };
         end
 
         BG0_ATTRIB0: begin

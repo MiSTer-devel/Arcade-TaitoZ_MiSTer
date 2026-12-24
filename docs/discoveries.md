@@ -1092,6 +1092,18 @@ sprites over the left background, the left edge and the body were in front with 
 and hidden with it 1, the same for every value (`spr_0_0` to `spr_1_3`). This is what the priority PROM
 has, see "Priority of sprites and the road".
 
+**The PROM C09-23 has this rule**, in all of its 256 entries. The addresses follow from the contents:
+
+| Address | Meaning | Output | Meaning |
+|---|---|---|---|
+| A2, A1 | Priority of road A, bits 14-13 | Q2, Q1 | Priority of the road that is shown |
+| A3 | Road A is an edge or background | Q3 | No road is drawn, which is what `RTB10` does |
+| A4 | Road A is not drawn | Q4 | Road B is shown |
+| A6, A5, A7, A8 | The same for road B | | |
+
+All of the games with a TC0150ROD have the same PROM, but the dump of Racing Beat's (C84-07) is bad: most of its entries
+are `f`. MAME has a question mark there too.
+
 #### The control word
 
 | Bits  | Board                                                              | MAME                    |
@@ -1320,8 +1332,20 @@ With A8 = 0 and A7, A6 not 01:
 | Priority bit 1 | Road | Sprite |
 | Transparent | Road | TC0100SCN |
 
-Q3 is 1 in all of these entries and 0 where the TC0100SCN is forced. MAME's comment for this PROM is
-"road/sprite priority and palette select", so Q3 could select a palette. Q4 is always 0.
+Q3 is bit 2 of the road's color: on sheet 15 it goes to the road input of the 74LS153 for color bits 2 and 3
+(IC76), where the input for bit 3 is grounded. That is the 01 in bits 3-2 of every road color. The road inputs for
+bits 10 and 11 are on +5V, and `RTB2-7` are bits 4-9. Q3 is 1 wherever a PROM selects the road. Q4 is not connected.
+
+The PROMs of the other games, with the same wiring:
+
+| Game | PROM | Different from C09-20 |
+|---|---|---|
+| Double Axle | C78-21 | `SCB15-13` is the layer of the TC0480SCP. 4 and 5 are in front of everything |
+| Racing Beat | C84-09 | 5 is in front of everything, 4 is behind sprites with priority 0 and in front of the road, 3 is in front of sprites with priority 1. With `RTB11` = 1 the road is in front of 4 |
+| Battle Shark | C34-19 | With A8 = 1 the sprites are still shown. There is no road, so `RTB10` has to be 1 (inferred) |
+
+Continental Circus, Aqua Jack and Enforce share a PROM (B33-17), and so do Chase H.Q. and Night Striker (B52-01).
+They are for other boards, their wiring is not known. Space Gun has no PROM for this in the MAME set, only PALs.
 
 The S.C.I. netlist is not complete here and does not agree in one place. Pin 11 (Q2) is traced to a
 select input of IC70, and pins 7, 4 and 3 go to connector F, where the road comes from. Pin 15 (A8) is

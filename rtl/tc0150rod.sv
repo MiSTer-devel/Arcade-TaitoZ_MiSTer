@@ -11,7 +11,8 @@
 //
 //   - ROM words come from SDRAM 4 at a time, and can be late. So the pixels come out 8 later than they
 //     could with a ROM that is read in 2 pixels.
-//   - The priority of the two roads is in a PROM on the board (C09-23), here it is part of this module.
+//   - The priority of the two roads is in a PROM on the board (C09-23), here it is part of this module. The rule
+//     is the same as all 256 entries of the PROM. Racing Beat's own PROM has no good dump.
 
 // One road. pixel is the road's own count along the line, road B does everything 4 pixels after road A.
 module tc0150rod_road(

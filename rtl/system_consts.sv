@@ -21,7 +21,8 @@ package system_consts;
     parameter int SSIDX_OBJ_FB     = 17;
     parameter int SSIDX_ADC        = 18;
     parameter int SSIDX_VOLUME     = 19;
-    parameter int SSIDX_COUNT      = 20;
+    parameter int SSIDX_480SCP     = 20;
+    parameter int SSIDX_COUNT      = 21;
 
     parameter bit [31:0] SS_DDR_BASE       = 32'h3E00_0000;
     parameter bit [31:0] OBJ_FB_DDR_BASE   = 32'h3800_0000;
@@ -35,6 +36,7 @@ package system_consts;
     parameter bit [31:0] ADPCMA_ROM_SDR_BASE    = 32'h00b0_0000;
     parameter bit [31:0] ADPCMB_ROM_SDR_BASE    = 32'h00d0_0000;
     parameter bit [31:0] AUDIO_ROM_BLOCK_BASE   = 32'h0010_0000;
+    parameter bit [31:0] PRIO_PROM_BLOCK_BASE   = 32'h0020_0000;
     parameter bit [31:0] ROAD_ROM_SDR_BASE      = 32'h0100_0000;
     parameter bit [31:0] SUB_ROM_SDR_BASE       = 32'h0140_0000;
 
@@ -65,9 +67,10 @@ package system_consts;
 
     parameter region_t REGION_OBJ_MAP       = '{ base_addr:OBJ_MAP_DDR_BASE,       storage:STORAGE_DDR,   encoding:ENCODING_NORMAL };
     parameter region_t REGION_OBJ_ZOOM      = '{ base_addr:OBJ_ZOOM_DDR_BASE,      storage:STORAGE_DDR,   encoding:ENCODING_NORMAL };
+    parameter region_t REGION_PRIO_PROM     = '{ base_addr:PRIO_PROM_BLOCK_BASE,   storage:STORAGE_BLOCK, encoding:ENCODING_NORMAL };
 
     // The region numbers in an MRA, see util/mame2mra.toml
-    parameter region_t LOAD_REGIONS[10] = '{
+    parameter region_t LOAD_REGIONS[11] = '{
         REGION_CPU_ROM,
         REGION_SCN0,
         REGION_OBJ0,
@@ -77,7 +80,8 @@ package system_consts;
         REGION_ROAD,
         REGION_SUB_ROM,
         REGION_OBJ_MAP,
-        REGION_OBJ_ZOOM
+        REGION_OBJ_ZOOM,
+        REGION_PRIO_PROM
     };
 
     // The first byte of an MRA, see util/mame2mra.toml. What is different between them is in
@@ -147,7 +151,9 @@ package system_consts;
         bit        io_swap;             // TC0510NIO connected with the odd and even registers swapped
         bit        io_coin_high;        // The coin switches are 1 when they are closed, not 0
         bit        io_steer_8;          // The steering wheel is port 8 and 9, not 12 and 13
+        bit        cpu_16mhz;           // 16 MHz for both CPUs, not 12 MHz
         bit        io_shooter;          // The switches of Battle Shark, not those of S.C.I.
+        bit        io_gear_in0;         // The gear shift is on the first switch port, and a reverse gear
 
         // Video
         bit        palette_110pcr;      // TC0110PCR, not palette RAM with a TC0260DAR
@@ -159,6 +165,12 @@ package system_consts;
         bit  [1:0] road_bank;           // else it is this
         bit        lines_224;           // 224 lines, without 8 of the 240 at the top and bottom
         bit        mirror;              // The cabinet has a mirror in front of the monitor
+
+        // Sound
+        bit        volume_z80;          // The Z80 has a TC0060DCA for the volume of the YM2610
+
+        // Palette
+        bit        color_wait_blank;    // The CPU only gets to the palette in blanking, ACCMODE of the TC0260DAR is low
 
         // Sprites
         bit        obj_mso;             // TC0370MSO and its chips, the only ones that are implemented
