@@ -6,7 +6,7 @@
 	<rbf>TaitoZ</rbf>
 	<rotation>horizontal</rotation>
 	<mameversion>277</mameversion>
-	<buttons default="B,A,X,Y,L,Start,Select" names="Accelerator,Brake,Pit In,Gear,-,Center,Start,Coin,Pause,SS"/>
+	<buttons default="B,A,X,Y,Start,Select" names="Accelerator,Brake,Pit In,Gear,-,-,Start,Coin,Pause,SS"/>
 	<switches default="FF,FF">
 		<dip name="Cabinet" bits="0" values="0,1" ids="Type 0,Type 1"/>
 		<dip name="Unknown" bits="1" values="1,0" ids="Off,On"/>
@@ -16,8 +16,8 @@
 		<dip name="Coin B" bits="6,7" values="3,2,1,0" ids="1C/2C,1C/3C,1C/4C,1C/6C"/>
 		<dip name="Unknown" bits="8" values="1,0" ids="Off,On"/>
 		<dip name="Unknown" bits="9" values="1,0" ids="Off,On"/>
-		<dip name="Steering Wheel Range" bits="10" values="1,0" ids="Normal,High"/>
-		<dip name="Steering Wheel Type" bits="11" values="0,1" ids="Free,Locked"/>
+		<dip name="Steering Range" bits="10" values="1,0" ids="Normal,High"/>
+		<dip name="Steering Type" bits="11" values="0,1" ids="Free,Locked"/>
 		<dip name="Network" bits="12" values="1,0" ids="Off,On"/>
 		<dip name="Player Car" bits="13,14" values="3,2,1,0" ids="Red,Blue,Green,Yellow"/>
 		<dip name="Unknown" bits="15" values="1,0" ids="Off,On"/>

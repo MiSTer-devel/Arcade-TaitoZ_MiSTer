@@ -7,7 +7,7 @@
 	<parent>dblaxle</parent>
 	<rotation>horizontal</rotation>
 	<mameversion>277</mameversion>
-	<buttons default="B,A,X,Y,R,L,Start,Select" names="Accelerator,Brake,Nitro,Gear,Reverse,Center,Start,Coin,Pause,SS"/>
+	<buttons default="B,A,X,Y,R,Start,Select" names="Accelerator,Brake,Nitro,Gear,Reverse,-,Start,Coin,Pause,SS"/>
 	<switches default="FF,FB">
 		<dip name="Unused" bits="0" values="1,0" ids="Off,On"/>
 		<dip name="Gear shift" bits="1" values="1,0" ids="Normal,Inverted"/>

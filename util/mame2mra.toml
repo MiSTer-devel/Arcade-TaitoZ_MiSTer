@@ -29,13 +29,15 @@ sci = "04 00"
 dblaxle = "08 00"
 racingb = "09 00"
 
+# The position in "game" is the bit of the button in the core, "-" is one that a game does not have. "snes" has
+# the defaults without the "-". Pause and SS are last and get none, as some games need all the buttons
 [buttons]
-default.snes = "B,A,X,Y,Start,Select,L,R"
+default.snes = "B,A,X,Y,Start,Select"
 default.game = "Btn1,Btn2,Btn3,Btn4,-,-,Start,Coin,Pause,SS"
-bshark = { snes = "B,A,Start,Select,L,R", game = "Fire,Warp,-,-,-,-,Start,Coin,Pause,SS" }
-dblaxle = { snes = "B,A,X,Y,R,L,Start,Select", game = "Accelerator,Brake,Nitro,Gear,Reverse,Center,Start,Coin,Pause,SS" }
-racingb = { snes = "B,A,X,Y,L,Start,Select", game = "Accelerator,Brake,Pit In,Gear,-,Center,Start,Coin,Pause,SS" }
-sci = { snes = "B,A,X,Y,R,L,Start,Select", game = "Accelerator,Brake,Nitro,Gear,Gun,Center,Start,Coin,Pause,SS" }
+bshark = { snes = "B,A,Start,Select", game = "Fire,Warp,-,-,-,-,Start,Coin,Pause,SS" }
+dblaxle = { snes = "B,A,X,Y,R,Start,Select", game = "Accelerator,Brake,Nitro,Gear,Reverse,-,Start,Coin,Pause,SS" }
+racingb = { snes = "B,A,X,Y,Start,Select", game = "Accelerator,Brake,Pit In,Gear,-,-,Start,Coin,Pause,SS" }
+sci = { snes = "B,A,X,Y,R,Start,Select", game = "Accelerator,Brake,Nitro,Gear,Gun,-,Start,Coin,Pause,SS" }
 
 # The images of rtl/gear_indicator.sv for <rom index="1">, like the shifter in the layouts of MAME. 16x32 pixels,
 # the characters are in colors: 1 bit that is 0 for transparent, then 5 bits each of red, green and blue
@@ -130,11 +132,16 @@ sci = "Special Criminal Investigation"
 # Dip switch name abbreviations (24 character limit)
 "Price to Continue" = "Continue Price"
 "Clear Damage on Continue" = "Clear Dmg on Cont."
+"Steering Wheel Vibration" = "Wheel Vibration"
+"Steering Wheel Range" = "Steering Range"
+"Steering Wheel Type" = "Steering Type"
 
 # Dip switch value abbreviations (24 character limit)
 "270 Degree" = "270"
 "360 Degree" = "360"
 "Same as Start" = "Same"
+"Partial Vibration" = "Partial"
+"All The Time Vibration" = "Always"
 "4 Coins/1 Credit" = "4C/1C"
 "3 Coins/1 Credit" = "3C/1C"
 "2 Coins/1 Credit" = "2C/1C"
