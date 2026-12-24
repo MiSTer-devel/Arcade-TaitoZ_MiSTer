@@ -30,7 +30,6 @@
 //   C                              sum of the road RAM as the sub CPU reads it: each word times its
 //                                  number from 1, 32 bits
 
-#define ROAD_RAM 0xa00000
 #define ROAD_WORDS 0x1000
 #define MAX_WORDS 12
 

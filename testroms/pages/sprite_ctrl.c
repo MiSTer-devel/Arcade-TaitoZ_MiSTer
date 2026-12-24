@@ -64,13 +64,28 @@ static void draw_car(uint16_t offset, uint16_t x, uint16_t y, uint16_t color)
         *sprite++ = 0x7e00 | y;
         *sprite++ = (color << 7) | 0x3f;
         *sprite++ = i ? (0x4000 | (x + 64)) : x;
-        *sprite++ = 0x04db;
+        *sprite++ = SPRITE_CAR;
     }
 }
 
 static void write_road(uint32_t addr, uint16_t data)
 {
     sub_command(SUB_WRITE, addr, &data);
+}
+
+// A block of a tilemap, x and y are in units of 8 pixels
+static void bar(Layer layer, int color, int x, int y, int w, int h)
+{
+    // The tiles of the TC0480SCP are 16x16, and its tile (0, 0) is where (1, 1) is on the TC0100SCN
+#if HAS_TC0480SCP
+    const int size = 2, first = 1;
+#else
+    const int size = 1, first = 0;
+#endif
+    on_layer(layer);
+    pen_color(color);
+    for( int j = 0; j < h; j += size )
+        for( int i = 0; i < w; i += size ) sym_at((x + i - first) / size, (y + j - first) / size, SYM_BAR);
 }
 
 static void show_value()
@@ -101,9 +116,9 @@ static void init()
     static const uint16_t road_line[4] = { 0x8132, 0x80cc, 0x8bac, 0x0139 };
     for( int y = 170; y < 256; y++ )
     {
-        for( int i = 0; i < 4; i++ ) write_road(0xa00000 + y * 8 + i * 2, road_line[i]);
+        for( int i = 0; i < 4; i++ ) write_road(ROAD_RAM + y * 8 + i * 2, road_line[i]);
     }
-    write_road(0xa01ffe, 0x0400);       // road B uses its empty second page
+    write_road(ROAD_RAM + 0x1ffe, 0x0400);       // road B uses its empty second page
 
     index = 0;
     value = values[0];
@@ -218,21 +233,9 @@ static void init_prio()
     for( int car = 0; car < 2; car++ )
     {
         const int x = 7 + car * 18;
-        on_layer(BG0);
-        pen_color(0x10);
-        for( int y = 10; y < 29; y++ )
-        {
-            sym_at(x, y, SYM_BAR);
-            sym_at(x + 1, y, SYM_BAR);
-        }
-        on_layer(BG1);
-        pen_color(0x11);
-        for( int y = 10; y < 29; y++ )
-        {
-            sym_at(x + 8, y, SYM_BAR);
-            sym_at(x + 9, y, SYM_BAR);
-        }
-        for( int i = -1; i < 4; i++ ) sym_at(x + i, 12, SYM_BAR);
+        bar(BG0, 0x10, x, 10, 2, 19);
+        bar(BG1, 0x11, x + 8, 10, 2, 19);
+        bar(BG1, 0x11, x - 1, 12, 5, 1);
     }
 
     on_layer(FG0);
@@ -247,9 +250,9 @@ static void init_prio()
     static const uint16_t road_line[4] = { 0x8132, 0x80cc, 0x8bac, 0x0139 };
     for( int y = 136; y < 170; y++ )
     {
-        for( int i = 0; i < 4; i++ ) write_road(0xa00000 + y * 8 + i * 2, road_line[i]);
+        for( int i = 0; i < 4; i++ ) write_road(ROAD_RAM + y * 8 + i * 2, road_line[i]);
     }
-    write_road(0xa01ffe, 0x0400 | 176);
+    write_road(ROAD_RAM + 0x1ffe, 0x0400 | 176);
 }
 
 PAGE_REGISTER(sprite_prio, init_prio, update, deinit);

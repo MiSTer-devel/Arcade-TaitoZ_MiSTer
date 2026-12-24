@@ -3,7 +3,7 @@
 
 #include "system.h"
 
-#if defined(GAME_SCI)
+#if HAS_PALETTE_RAM
 #define RGB_ENCODE(r,g,b) ((((b) & 0xF8) << 7) | (((g) & 0xF8) << 2) | (((r) & 0xF8) >> 3))
 #else
 #define RGB_ENCODE(r,g,b) ((((r) & 0xF0) << 8) | (((g) & 0xF0) << 4) | (((b) & 0xF0) >> 0) \

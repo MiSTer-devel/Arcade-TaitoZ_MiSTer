@@ -63,6 +63,17 @@ typedef struct TC0480SCP_Layout
 #define TC0480SCP_SYSTEM_FLIP       ((uint16_t)(1 << 6))
 #define TC0480SCP_SYSTEM_WIDE       ((uint16_t)(1 << 7))
 
+#if GAME_DBLAXLE
+// Scroll values that have tile (1, 1) of FG0 and (0, 0) of the others in the corner of the screen
+#define SCP_FG0_X 0x1a
+#define SCP_FG0_Y 0x00
+#define SCP_BG_X 0x1f
+#define SCP_BG_Y -8
+#define SCP_SYSTEM_DEFAULT 0
+#else
+#define SCP_SYSTEM_DEFAULT TC0480SCP_SYSTEM_EXT_SYNC
+#endif
+
 typedef volatile struct TC0480SCP_Control
 {
     uint16_t bg0_x;

@@ -11,10 +11,12 @@
 static void init_zoom_480scp()
 {
     reset_screen();
+#if HAS_TC0360PRI
 
     tc0360pri_set_tile_prio2(4, 4, 4, 4);
     tc0360pri_set_roz_prio(5, 5, 5, 5);
     tc0360pri_set_roz(0, 0);
+#endif
     
 
     on_layer(BG0);
@@ -55,7 +57,12 @@ typedef struct
     uint32_t x;
 } SimDebug;
 
+#if GAME_DBLAXLE
+static SimDebug no_debug;
+static volatile SimDebug *DEBUG = &no_debug;
+#else
 volatile SimDebug *DEBUG = (volatile SimDebug *)0x080000;
+#endif
 
 // Zoom Notes
 // Y

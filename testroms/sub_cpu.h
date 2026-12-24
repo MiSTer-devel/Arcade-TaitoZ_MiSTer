@@ -4,14 +4,21 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-// Runs commands on the sub CPU, see sub_sci.s
+// Runs commands on the sub CPU, see sub_main.s
 
+// CPUA_CTRL_DEFAULT is what the game normally has in the CPU control register. Bit 0 releases the sub
+// CPU from reset
+#if GAME_DBLAXLE
+#define SHARED_RAM 0x210000
+#define SUB_SHARED_RAM 0x110000
+#define SHARED_RAM_SIZE 0x10000
+#define CPUA_CTRL_DEFAULT 0x03
+#else
 #define SHARED_RAM 0x108000
 #define SUB_SHARED_RAM 0x208000
 #define SHARED_RAM_SIZE 0x4000
-
-// What the game normally has in the CPU control register. Bit 0 releases the sub CPU from reset
 #define CPUA_CTRL_DEFAULT 0x1f
+#endif
 
 // Block of shared RAM used by the sub CPU, it does not write anywhere else on its own
 typedef volatile struct
@@ -49,7 +56,7 @@ bool sub_command(SubCommand cmd, uint32_t addr, uint16_t *data);
 // sub_start, see shared_access.inc for the modes. It can't run commands then.
 bool sub_start_loop(uint8_t mode);
 
-// The same for the accesses of the bus_probe page, by their number in sub_sci.s. 0 waits for interrupts.
+// The same for the accesses of the bus_probe page, by their number in sub_main.s. 0 waits for interrupts.
 bool sub_start_probe(uint8_t number);
 
 #endif // SUB_CPU_H

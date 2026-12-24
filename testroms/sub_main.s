@@ -1,4 +1,4 @@
-| Sub CPU program for SCI. The road chip RAM is only accessible to the sub CPU
+| Sub CPU program for S.C.I. and Double Axle (GAME_DBLAXLE). The road chip RAM is only accessible to the sub CPU
 | and it contains garbage at power on, which would be drawn over the tilemaps.
 | This clears it and then runs commands from the main CPU, see sub_cpu.c
 |
@@ -6,11 +6,21 @@
 | CPU chooses where. The sub CPU's local RAM is not used, so a test is free to
 | overwrite it and it does not have to work.
 
+    .ifdef GAME_DBLAXLE
+    .equ LOCAL,         0x100000
+    .equ SHARED,        0x110000
+    .equ SHARED_END,    0x120000
+    .equ ROAD,          0x300000
+    .else
+    .equ LOCAL,         0x200000
     .equ SHARED,        0x208000
     .equ SHARED_END,    0x20c000
-    .equ PARAM_MAGIC,   0x20bffc    | word, 0x5342 if PARAM_OFFSET is valid
-    .equ PARAM_OFFSET,  0x20bffe    | word, offset of the block
-    .equ PARAM_LOOP,    0x20bffa    | byte, 0x80 + mode to run an access loop instead of commands, or
+    .equ ROAD,          0xa00000
+    .endif
+
+    .equ PARAM_MAGIC,   SHARED_END - 4  | word, 0x5342 if PARAM_OFFSET is valid
+    .equ PARAM_OFFSET,  SHARED_END - 2  | word, offset of the block
+    .equ PARAM_LOOP,    SHARED_END - 6  | byte, 0x80 + mode to run an access loop instead of commands, or
                                     | 0xc0 + number for a probe. Bit 3 is not used
 
 | Offsets in the block, the same as SubBlock in sub_cpu.h
@@ -28,7 +38,7 @@
 
     .text
     .globl  start
-    .long 0x00204000
+    .long LOCAL + 0x4000
     .long start
     .set n, 2
     .rept 254
@@ -47,7 +57,7 @@ start:
     adda.w  %d0, %a5
     lea     BLOCK_SIZE(%a5), %sp
 
-    lea     0xa00000, %a0
+    lea     ROAD, %a0
     move.w  #0x0fff, %d0
     moveq   #0, %d1
 clear:
@@ -167,31 +177,31 @@ table:
 | page of road B), or that line's left width, right width or tile. For seeing how soon the chip uses
 | what is written
 road_toggle_x:
-    lea     0xa00404, %a1
+    lea     ROAD + 0x404, %a1
     move.w  #0x8bac, %d3
     move.w  #0x8aac, %d4
     bra.s   road_toggle
 road_toggle_page:
-    lea     0xa01ffe, %a1
+    lea     ROAD + 0x1ffe, %a1
     moveq   #0, %d3
     move.w  #0x0400, %d4
     bra.s   road_toggle
 road_toggle_left:
-    lea     0xa00400, %a1
+    lea     ROAD + 0x400, %a1
     move.w  #0x8132, %d3
     move.w  #0x8032, %d4
     bra.s   road_toggle
 road_toggle_right:
-    lea     0xa00402, %a1
+    lea     ROAD + 0x402, %a1
     move.w  #0x80cc, %d3
     move.w  #0x81cc, %d4
     bra.s   road_toggle
 road_toggle_tile:
-    lea     0xa00406, %a1
+    lea     ROAD + 0x406, %a1
     move.w  #0x0139, %d3
     move.w  #0x0100, %d4
 road_toggle:
-    lea     0xa00000, %a0
+    lea     ROAD, %a0
     move.w  #255, %d0
 0:  move.l  #0x813280cc, (%a0)+
     move.l  #0x8bac0139, (%a0)+
@@ -237,12 +247,12 @@ probe:
 | control word from shared RAM all the time. The main CPU uses that to change the page. This does not
 | use any other RAM, so that it still works if some of it is faulty
 road_page:
-    lea     0xa00000, %a0
+    lea     ROAD, %a0
     move.w  #255, %d0
 0:  move.l  #0x813280cc, (%a0)+
     move.l  #0x8bac0139, (%a0)+
     dbra    %d0, 0b
-1:  move.b  SHARED + 0x100, 0xa01ffe
+1:  move.b  SHARED + 0x100, ROAD + 0x1ffe
     bra.s   1b
 
 | The stack is in shared RAM, so the first thing that an interrupt does is to write there
@@ -269,21 +279,21 @@ probes:                                     | keep the same as sub_probes in pag
     PROBE_SUB   2, 1, 0x0000, 0x000000      | 2 fetches
     PROBE_SUB   3, 2, 0x0000, 0x000400      | ROM
     PROBE_SUB   4, 2, 0x0000, 0x080000      | no device
-    PROBE_SUB   5, 2, 0x0000, 0x200000      | local RAM
-    PROBE_SUB   6, 3, 0x1234, 0x200000
-    PROBE_SUB   7, 4, 0x1234, 0x200000
-    PROBE_SUB   8, 4, 0x1234, 0x200001
-    PROBE_SUB   9, 6, 0x1234, 0x200000
-    PROBE_SUB  10, 8, 0x1234, 0x200000
-    PROBE_SUB  11, 2, 0x0000, 0xa00000      | road RAM
-    PROBE_SUB  12, 3, 0x0000, 0xa00000
-    PROBE_SUB  13, 4, 0x0000, 0xa00000
-    PROBE_SUB  14, 4, 0x0000, 0xa00001
-    PROBE_SUB  15, 6, 0x0000, 0xa00000
-    PROBE_SUB  16, 7, 0x0000, 0xa00000
-    PROBE_SUB  17, 8, 0x0000, 0xa00000
-    PROBE_SUB  18, 3, 0x0000, 0xa01ffe      | road control word
-    PROBE_SUB  19, 2, 0x0000, 0xa01000
+    PROBE_SUB   5, 2, 0x0000, LOCAL      | local RAM
+    PROBE_SUB   6, 3, 0x1234, LOCAL
+    PROBE_SUB   7, 4, 0x1234, LOCAL
+    PROBE_SUB   8, 4, 0x1234, LOCAL + 1
+    PROBE_SUB   9, 6, 0x1234, LOCAL
+    PROBE_SUB  10, 8, 0x1234, LOCAL
+    PROBE_SUB  11, 2, 0x0000, ROAD      | road RAM
+    PROBE_SUB  12, 3, 0x0000, ROAD
+    PROBE_SUB  13, 4, 0x0000, ROAD
+    PROBE_SUB  14, 4, 0x0000, ROAD + 0x1
+    PROBE_SUB  15, 6, 0x0000, ROAD
+    PROBE_SUB  16, 7, 0x0000, ROAD
+    PROBE_SUB  17, 8, 0x0000, ROAD
+    PROBE_SUB  18, 3, 0x0000, ROAD + 0x1ffe      | road control word
+    PROBE_SUB  19, 2, 0x0000, ROAD + 0x1000
 
     .macro PROBE_LOOP n
 probe_\n:

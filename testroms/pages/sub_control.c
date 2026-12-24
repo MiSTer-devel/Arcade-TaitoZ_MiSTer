@@ -160,15 +160,17 @@ static void init()
     set_ctrl(CPUA_CTRL_DEFAULT); wait_frames(4);
 
     // A mailbox in the shared RAM would raise an interrupt for a read or a write somewhere
-    begin(); sweep(0x108000, false); wait_vblank(); end("SHARED RD");
-    begin(); sweep(0x108000, true); wait_vblank(); end("SHARED WR");
+    begin(); sweep(SHARED_RAM, false); wait_vblank(); end("SHARED RD");
+    begin(); sweep(SHARED_RAM, true); wait_vblank(); end("SHARED WR");
+#if GAME_SCI
     begin(); sweep(0x10c000, true); wait_vblank(); end("MIRROR WR");
+#endif
     begin(); sub_command(SUB_SWEEP, 0, NULL); wait_vblank(); end("SUB SWEEP");
 
     // Again with the block somewhere else, to cover the part that was left out
     sub_start(0x1000);
     wait_frames(2);
-    begin(); sweep(0x108000, true); wait_vblank(); end("MOVED WR");
+    begin(); sweep(SHARED_RAM, true); wait_vblank(); end("MOVED WR");
     begin(); sub_command(SUB_SWEEP, 0, NULL); wait_vblank(); end("MOVED SWP");
     sub_start(SUB_BLOCK_OFFSET);
     wait_frames(2);
@@ -183,7 +185,7 @@ static void init()
 
     // The addresses after the control register. It restarts if they are the same register
     begin();
-    for( uint32_t addr = 0x400002; addr < 0x400020; addr += 2 )
+    for( uint32_t addr = (uint32_t)CPUA_CTRL + 2; addr < (uint32_t)CPUA_CTRL + 0x20; addr += 2 )
     {
         *(volatile uint16_t *)addr = 0x0000;
         *(volatile uint16_t *)addr = 0x00ff;

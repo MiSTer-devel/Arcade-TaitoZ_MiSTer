@@ -72,7 +72,7 @@ void probe_ctrl(uint32_t value);
 void probe_reset();
 void probe_window(volatile uint16_t *addr, uint32_t values, uint32_t delay, uint32_t length);
 
-// The sub CPU copies this to the upper byte of the road control word, see sub_sci.s
+// The sub CPU copies this to the upper byte of the road control word, see sub_main.s
 static volatile uint8_t *road_page = (volatile uint8_t *)(SHARED_RAM + 0x100);
 
 static char command;

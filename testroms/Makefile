@@ -20,13 +20,21 @@ SRCS += audio_240p.c tc0360pri.c crc16.c report.c sub_cpu.c
 
 SRCS += pages/access_timing.c
 SRCS += pages/debug_link_test.c
-SRCS += pages/ram_mirror.c pages/sub_control.c pages/bus_scan.c pages/sprite_ctrl.c
-SRCS += pages/shared_timing.c pages/bus_probe.c pages/road_test.c pages/video_tune.c
+SRCS += pages/ram_mirror.c pages/sub_control.c pages/sprite_ctrl.c
+SRCS += pages/shared_timing.c pages/road_test.c pages/video_tune.c
 SRCS += pages/sound_test.c
-SRCS += pages/general_100scn.c
+
+ifeq ($(TARGET),dblaxle_test)
+SRCS += pages/general_480scp.c pages/row_480scp.c pages/zoom_480scp.c
+else
+SRCS += pages/bus_scan.c pages/bus_probe.c pages/general_100scn.c
+endif
 
 CHR = font.chr 
-ASM = savestate.s shared_access.s probe.s
+ASM = savestate.s shared_access.s
+ifneq ($(TARGET),dblaxle_test)
+ASM += probe.s
+endif
 AUDIO_ASM = artemio/sound.asm
 
 # The RAM test can't depend on any RAM working, so it does not use any C.
@@ -81,8 +89,22 @@ CPU_ROM_SIZE  = 0x20000
 SUB_ROM_LOW   = c09-33.6
 SUB_ROM_HIGH  = c09-32.5
 SUB_ROM_SIZE  = 0x10000
-SUB_ASM       = sub_sci.s
+SUB_ASM       = sub_main.s
 DEFINES += -DGAME_SCI=1
+else ifeq ($(TARGET),dblaxle_test)
+GAME = dblaxle
+CPU_ROM_LOW   = c78_49-1.2
+CPU_ROM_HIGH  = c78_51-1.4
+AUDIO_CPU_ROM = c78-34.c42
+CPU_ROM_SIZE  = 0x20000
+SUB_ROM_LOW   = c78-30-1.35
+SUB_ROM_HIGH  = c78-31-1.36
+SUB_ROM_SIZE  = 0x20000
+SUB_ROM_BITS  = 1MBit
+MRA           = ../releases/Double Axle (US, Rev 1).mra
+SUB_ASM       = sub_main.s
+SUB_ASFLAGS   = -Wa,--defsym,GAME_DBLAXLE=1
+DEFINES += -DGAME_DBLAXLE=1
 else ifeq ($(TARGET),sci_ramtest)
 GAME = sci
 CPU_ROM_LOW   = c09-37.43
@@ -96,11 +118,13 @@ else
 $(error Unknown TARGET "$(TARGET)")
 endif
 
+SUB_ROM_BITS ?= 512KBit
+
 # What to upload for "make picorom", as "device file size". The device in PICOROM_RESET is the one
 # with its reset pin connected to the board.
 PICOROM_RESET = cpua_low0
 PICOROM_UPLOADS  = "cpua_low0 $(CPU_ROM_LOW) 1MBit" "cpua_low1 $(CPU_ROM_HIGH) 1MBit"
-PICOROM_UPLOADS += "cpub_0 $(SUB_ROM_LOW) 512KBit" "cpub_1 $(SUB_ROM_HIGH) 512KBit"
+PICOROM_UPLOADS += "cpub_0 $(SUB_ROM_LOW) $(SUB_ROM_BITS)" "cpub_1 $(SUB_ROM_HIGH) $(SUB_ROM_BITS)"
 
 GAME_DIR = $(BUILD_DIR)/$(GAME)
 BUILT_BINS = $(addprefix $(GAME_DIR)/, $(CPU_ROM_LOW) $(CPU_ROM_HIGH) $(AUDIO_CPU_ROM) $(SUB_ROM_LOW) $(SUB_ROM_HIGH))
@@ -108,6 +132,13 @@ BUILT_BINS = $(addprefix $(GAME_DIR)/, $(CPU_ROM_LOW) $(CPU_ROM_HIGH) $(AUDIO_CP
 ROMPATH = ../$(BUILD_DIR);../$(ROM_DIR)
 
 all: $(BUILT_BINS)
+
+# The MRA of the game with the test ROMs in it, for the simulator: ./sim --load-mra ../testroms/build/dblaxle_test/test.mra
+ifneq ($(MRA),)
+all: $(BUILD_DIR)/test.mra
+$(BUILD_DIR)/test.mra: Makefile | $(BUILD_DIRS)
+	sed $(foreach rom,$(CPU_ROM_LOW) $(CPU_ROM_HIGH) $(SUB_ROM_LOW) $(SUB_ROM_HIGH),-e 's/crc="[0-9a-f]*" name="$(rom)"/name="$(GAME)\/$(rom)"/') "$(MRA)" > $@
+endif
 
 $(BUILD_DIR)/cpu.bin: $(BUILD_DIR)/cpu.elf
 	$(OBJCOPY) -O binary $< $@
@@ -120,7 +151,7 @@ $(GAME_DIR)/$(CPU_ROM_LOW): $(BUILD_DIR)/cpu.bin | $(GAME_DIR)
 
 ifneq ($(SUB_ASM),)
 $(BUILD_DIR)/sub.bin: $(SUB_ASM) $(GLOBAL_DEPS) | $(BUILD_DIRS)
-	$(CC) -march=68000 -nostdlib -Wl,-Ttext=0,--build-id=none -Wl,-e,start -o $(BUILD_DIR)/sub.elf $<
+	$(CC) -march=68000 $(SUB_ASFLAGS) -nostdlib -Wl,-Ttext=0,--build-id=none -Wl,-e,start -o $(BUILD_DIR)/sub.elf $<
 	$(OBJCOPY) -O binary -j .text $(BUILD_DIR)/sub.elf $@
 
 $(GAME_DIR)/$(SUB_ROM_HIGH): $(BUILD_DIR)/sub.bin | $(GAME_DIR)

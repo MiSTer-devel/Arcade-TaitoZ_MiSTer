@@ -11,6 +11,7 @@
 static void init_480scp()
 {
     reset_screen();
+#if HAS_TC0360PRI
 
     // 0 - BG3
     // 1 - FG0 / BG0
@@ -24,7 +25,9 @@ static void init_480scp()
     // 3 - FG0
     tc0360pri_set_roz_prio(5, 5, 5, 5);
     tc0360pri_set_roz(0, 0);
+#endif
     
+#if HAS_TC0200OBJ
     TC0200OBJ_Inst *obj_ptr = TC0200OBJ;
     TC0200OBJ_Inst work;
     TC0200OBJ_Inst *o = &work;
@@ -41,6 +44,7 @@ static void init_480scp()
     
     opt.color = 24;
     obj_grid(35, 49, &opt, &obj_ptr);
+#endif
 
     // BG0 = 0010
     // BG1 = 0100
@@ -84,23 +88,23 @@ static void init_480scp()
 
     pen_color(25);
     on_layer(BG0);
-    sym_at(3, 4, 0x10);
-    sym_at(13, 4, 0x10);
+    sym_at(3, 4, SYM_DETAIL);
+    sym_at(13, 4, SYM_DETAIL);
 
     pen_color(26);
     on_layer(BG1);
-    sym_at(3, 5, 0x10);
-    sym_at(13, 5, 0x10);
+    sym_at(3, 5, SYM_DETAIL);
+    sym_at(13, 5, SYM_DETAIL);
 
     pen_color(27 | 0x8000);
     on_layer(BG2);
-    sym_at(3, 6, 0x10);
-    sym_at(13, 6, 0x10);
+    sym_at(3, 6, SYM_DETAIL);
+    sym_at(13, 6, SYM_DETAIL);
 
     pen_color(28);
     on_layer(BG3);
-    sym_at(3, 7, 0x10);
-    sym_at(13, 7, 0x10);
+    sym_at(3, 7, SYM_DETAIL);
+    sym_at(13, 7, SYM_DETAIL);
 
     on_layer(FG0);
     pen_color(0x08);
@@ -150,7 +154,7 @@ static void update_480scp()
 
     prio &= 0x7;
 
-    //TC0480SCP_Ctrl->system_flags = TC0480SCP_SYSTEM_EXT_SYNC | (prio << 2);
+    //TC0480SCP_Ctrl->system_flags = SCP_SYSTEM_DEFAULT | (prio << 2);
 
     test_value += 0x0101;
     for( int i = 0; i < 256; i++ )

@@ -19,12 +19,24 @@ typedef enum
 #define SYM_BOX 0x9a5
 #define SYM_SQUARE 0x2323
 #define SYM_BAR 0x2323
+#elif GAME_DBLAXLE
+// Solid tiles from the tile roms (C78-10 and C78-11), pens 1, 2 and 15
+#define SYM_BOX 0x4b7
+#define SYM_SQUARE 0x5e3
+#define SYM_BAR 0x11aa
 #elif GAME_DRIFTOUT
 #define SYM_BOX 0x20
 #define SYM_SQUARE 0x20
 #else
 #define SYM_BOX 0x1
 #define SYM_SQUARE 0x1b
+#endif
+
+// Something that shows where each pixel of a tile is
+#if GAME_DBLAXLE
+#define SYM_DETAIL 0x18af
+#else
+#define SYM_DETAIL 0x10
 #endif
 
 #if !defined(SYM_BAR)

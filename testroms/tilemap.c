@@ -282,6 +282,20 @@ extern char _binary_font_chr_end[];
 
 void reset_screen_config()
 {
+#if GAME_DBLAXLE
+    // The game's values. It leaves the other registers at 0. The first tile on the screen is (1, 1)
+    TC0480SCP_Ctrl->system_flags = 0;
+    TC0480SCP_Ctrl->fg0_y = SCP_FG0_Y;
+    TC0480SCP_Ctrl->fg0_x = SCP_FG0_X;
+    for( int i = 0; i < 4; i++ )
+    {
+        (&TC0480SCP_Ctrl->bg0_x)[i] = SCP_BG_X - 4 * i;
+        (&TC0480SCP_Ctrl->bg0_y)[i] = SCP_BG_Y;
+        (&TC0480SCP_Ctrl->bg0_zoom)[i] = 0x7f;
+        (&TC0480SCP_Ctrl->bg0_dx)[i] = 0;
+        (&TC0480SCP_Ctrl->bg0_dy)[i] = 0;
+    }
+#else
     bool flip = (input_dsw() & 0x0040) == 0;
 
 #if HAS_TC0480SCP
@@ -347,7 +361,7 @@ void reset_screen_config()
     TC0100SCN_Ctrl->bg0_y = base_y;
     TC0100SCN_Ctrl->bg0_x = base_x;
 #endif
-
+#endif // GAME_DBLAXLE
 }
 
 void reset_screen()
@@ -358,7 +372,7 @@ void reset_screen()
     memset(TC0100SCN, 0, sizeof(TC0100SCN_Layout));
 #endif
 
-#if !GAME_SCI
+#if !HAS_TC0370MSO
     *(uint16_t *)0x300006 = 2;
 #endif
 
@@ -383,7 +397,7 @@ void reset_screen()
     memset(TC0200OBJ, 0, 0x10000);
 #endif
 
-#if GAME_SCI
+#if HAS_TC0370MSO
     memset((void *)SPRITE_RAM, 0, SPRITE_RAM_SIZE);
     *SPRITE_FRAME = 0;
 #endif

@@ -10,6 +10,7 @@
 void init_row_480scp()
 {
     reset_screen();
+#if HAS_TC0360PRI
 
     // 0 - BG3
     // 1 - FG0 / BG0
@@ -23,6 +24,7 @@ void init_row_480scp()
     // 3 - FG0
     tc0360pri_set_roz_prio(5, 5, 5, 5);
     tc0360pri_set_roz(0, 0);
+#endif
     
     on_layer(FG0);
     pen_color(1);
@@ -47,7 +49,7 @@ void init_row_480scp()
     sym_at(5, 2, 1);
 
     // BG2
-    TC0480SCP_Ctrl->system_flags = TC0480SCP_SYSTEM_EXT_SYNC | TC0480SCP_SYSTEM_BG2_ZOOM;
+    TC0480SCP_Ctrl->system_flags = SCP_SYSTEM_DEFAULT | TC0480SCP_SYSTEM_BG2_ZOOM;
     TC0480SCP_Ctrl->bg2_x = 40;
     TC0480SCP_Ctrl->bg2_y = -300;
     TC0480SCP_Ctrl->bg2_zoom = 0x8000;

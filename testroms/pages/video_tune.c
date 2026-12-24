@@ -1,6 +1,6 @@
 #include "../system.h"
 
-#if GAME_SCI
+#if HAS_TC0370MSO
 
 #include "../page.h"
 #include "../util.h"
@@ -41,8 +41,11 @@ enum
     CH_OUT_TOP, CH_OUT_BOTTOM, CH_OUT_LEFT, CH_OUT_RIGHT,
 };
 
+#if GAME_DBLAXLE
+#define FG0_SHIFT 0     // not needed on this board
+#else
 #define FG0_SHIFT 2
-#define ROAD_RAM 0xa00000
+#endif
 #define ROAD_X 304      // centre of the strip, in MAME's columns
 #define GAP_X 38        // first of the two tiles that the frame leaves out for it
 
@@ -180,7 +183,11 @@ static void init()
     make_chars();
     make_palette();
     make_road();
+#if HAS_TC0480SCP
+    TC0480SCP_Ctrl->fg0_x = SCP_FG0_X + FG0_SHIFT;
+#else
     TC0100SCN_Ctrl->fg0_x = 8 + FG0_SHIFT;      // the register can't be read. 8 is what reset_screen sets
+#endif
     on_layer(FG0);
 
     // The frame, with a block at the middle of each side
@@ -259,4 +266,4 @@ static void deinit()
 
 PAGE_REGISTER(video_tune, init, update, deinit);
 
-#endif // GAME_SCI
+#endif // HAS_TC0370MSO

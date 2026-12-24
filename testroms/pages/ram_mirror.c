@@ -33,6 +33,28 @@ typedef struct
 // that the PALs decode are used, others would not get a DTACK.
 static const Probe probes[] =
 {
+#if GAME_DBLAXLE
+    { MAIN, "RAM",    0x203700, 0x207700 },
+    { MAIN, "SHARED", 0x211000, 0x215000 },
+    { MAIN, "SHARED", 0x211000, 0x219000 },
+    { MAIN, "SPRITE", 0xc03000, 0xc07000 },
+    { MAIN, "SPRITE", 0xc03000, 0xc0f000 },
+    { MAIN, "PALETT", 0x801800, 0x803800 },
+    { MAIN, "PALETT", 0x801800, 0x805800 },
+    { MAIN, "PALETT", 0x801800, 0x811800 },
+    { MAIN, "PALETT", 0x801800, 0x821800 },
+    { MAIN, "SCN",    0xa0f000, 0xa1f000 },
+    { MAIN, "SCN",    0xa0f000, 0x90f000 },
+    { SUB,  "RAM",    0x101000, 0x105000 },
+    { SUB,  "RAM",    0x101000, 0x109000 },
+    { SUB,  "SHARED", 0x111000, 0x115000 },
+    { SUB,  "SHARED", 0x111000, 0x119000 },
+    { SUB,  "ROAD",   0x301000, 0x303000 },
+    { SUB,  "ROAD",   0x301000, 0x305000 },
+    { SUB,  "ROAD",   0x301000, 0x309000 },
+    { SUB,  "ROAD",   0x301000, 0x311000 },
+    { SUB,  "NET",    0x501000, 0x503000 },
+#else
     { MAIN, "RAM",    0x103400, 0x107400 },
     { MAIN, "SHARED", 0x109000, 0x10d000 },
     { MAIN, "SPRITE", 0xc03000, 0xc07000 },
@@ -55,8 +77,25 @@ static const Probe probes[] =
     { SUB,  "ROAD",   0xa01000, 0xa09000 },
     { SUB,  "ROAD",   0xa01000, 0xa11000 },
     { SUB,  "ROAD",   0xa01000, 0xa21000 },
+#endif
 };
 #define PROBE_COUNT (sizeof(probes) / sizeof(probes[0]))
+
+// For checking that both CPUs see the same RAM: the main CPU writes at SEEN_MAIN, and something else at
+// SEEN_OTHER before that, and the sub CPU reads at SEEN_SUB
+#if GAME_DBLAXLE
+#define PROGRESS_ADDR 0x203f00
+#define SEEN_OTHER 0x211000
+#define SEEN_MAIN 0x219000
+#define SEEN_SUB 0x119000
+#define SUB_ROMS 0x040000, 0x080000
+#else
+#define PROGRESS_ADDR 0x103f00
+#define SEEN_OTHER 0x109000
+#define SEEN_MAIN 0x10d000
+#define SEEN_SUB 0x209000
+#define SUB_ROMS 0x020000, 0x040000
+#endif
 
 typedef enum { NONE, MIRROR, SEPARATE, NOTHING, HANG, MIXED, BASE_HANG } Kind;
 
@@ -75,7 +114,7 @@ static volatile struct
     uint32_t magic;
     uint16_t running;
     Result results[PROBE_COUNT];
-} *const progress = (void *)0x103f00;
+} *const progress = (void *)PROGRESS_ADDR;
 
 static bool hung;
 
@@ -223,15 +262,15 @@ static void init()
         hung = false;
         for( uint16_t v = 1; v != 0; v <<= 1 )
         {
-            *(volatile uint16_t *)(0x109000 + (v & 0xffe)) = ~v;
-            *(volatile uint16_t *)(0x10d000 + (v & 0xffe)) = v;
-            good &= ~(peek(SUB, 0x209000 + (v & 0xffe)) ^ v);
+            *(volatile uint16_t *)(SEEN_OTHER + (v & 0xffe)) = ~v;
+            *(volatile uint16_t *)(SEEN_MAIN + (v & 0xffe)) = v;
+            good &= ~(peek(SUB, SEEN_SUB + (v & 0xffe)) ^ v);
         }
-        report("MAIN 10D000 SEEN BY SUB AT 209000 %s", good == 0xffff && !hung ? "YES" : "NO");
+        report("MAIN %06X SEEN BY SUB AT %06X %s", SEEN_MAIN, SEEN_SUB, good == 0xffff && !hung ? "YES" : "NO");
     }
 
     // ROM can only be compared. The PAL has an address input that is ignored for ROM
-    static const uint32_t roms[] = { 0x020000, 0x040000 };
+    static const uint32_t roms[] = { SUB_ROMS };
     for( int i = 0; i < 2; i++ )
     {
         uint16_t diff = 0;

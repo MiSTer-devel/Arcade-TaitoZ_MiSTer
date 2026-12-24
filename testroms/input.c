@@ -37,9 +37,14 @@ void input_update()
     
     s_dsw = ( TE7750->p1 & 0x00ff ) | ( TE7750->p2 << 8 );
 
-#elif GAME_SCI
+#elif GAME_SCI || GAME_DBLAXLE
+#if GAME_DBLAXLE
+    const uint8_t in0 = TC0510NIO->in0;     // bit 1 is the gear shift
+    const uint8_t in1 = TC0510NIO->in1;
+#else
     const uint8_t in0 = TC0220IOC->p1;
     const uint8_t in1 = TC0220IOC->p2;
+#endif
     const int16_t steer = (int16_t)(((*STEER_HIGH & 0xff) << 8) | (*STEER_LOW & 0xff));
 
     s_cur = 0xffff;
@@ -47,12 +52,16 @@ void input_update()
     if (!(in1 & 0x20)) s_cur &= ~BTN1;  // Accelerator
     if (!(in0 & 0x20)) s_cur &= ~BTN2;  // Brake
     if (!(in1 & 0x01)) s_cur &= ~BTN3;  // Nitro
-    if (!(in0 & 0x02)) s_cur &= ~UP;    // Gun
+    if (!(in0 & 0x02)) s_cur &= ~UP;    // Gun or gear shift
     if (!(in1 & 0x04)) s_cur &= ~DOWN;  // Handle center
     if (steer < -0x30) s_cur &= ~LEFT;
     if (steer > 0x30)  s_cur &= ~RIGHT;
 
+#if GAME_DBLAXLE
+    s_dsw = TC0510NIO->sw_a | ( TC0510NIO->sw_b << 8 );
+#else
     s_dsw = ( TC0220IOC->sw_a & 0x00ff ) | ( TC0220IOC->sw_b << 8 );
+#endif
 #else
     s_cur = TC0220IOC->p1;
 

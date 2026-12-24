@@ -3,6 +3,7 @@
 
 #include "tc0100scn.h"
 #include "tc0220ioc.h"
+#include "tc0510nio.h"
 #include "te7750.h"
 #include "tc0200obj.h"
 #include "tc0360pri.h"
@@ -122,6 +123,7 @@ static volatile uint8_t *SYT_DATA = (volatile uint8_t *)0xa00002;
 
 // Special Criminal Investigation (Taito Z)
 #define HAS_PALETTE_RAM 1
+#define HAS_TC0370MSO 1
 #define HAS_TC0220IOC 1
 #define HAS_TC0100SCN 1
 #define HAS_SUB_CPU 1
@@ -147,8 +149,47 @@ static volatile uint16_t *SPRITE_RAM = (volatile uint16_t *)0xc00000;
 static volatile uint16_t *SPRITE_FRAME = (volatile uint16_t *)0xc08000;
 #define SPRITE_RAM_SIZE 0x4000
 
+// Two of these make a car, the second one is flipped
+#define SPRITE_CAR 0x04db
+
+// Only the sub CPU has access to it
+#define ROAD_RAM 0xa00000
+
 static volatile uint8_t *SYT_ADDR = (volatile uint8_t *)0x420001;
 static volatile uint8_t *SYT_DATA = (volatile uint8_t *)0x420003;
+
+#elif GAME_DBLAXLE
+
+// Double Axle (Taito Z)
+#define HAS_PALETTE_RAM 1
+#define HAS_TC0370MSO 1
+#define HAS_TC0510NIO 1
+#define HAS_TC0480SCP 1
+#define HAS_SUB_CPU 1
+#define VBLANK_IRQ4 1
+
+#define SCREEN_ROWS 30
+
+static volatile uint16_t *PALETTE_RAM = (volatile uint16_t *)0x800000;
+
+static TC0480SCP_Layout *TC0480SCP = (TC0480SCP_Layout *)0xa00000;
+static TC0480SCP_Control *TC0480SCP_Ctrl = (TC0480SCP_Control *)0xa30000;
+
+static TC0510NIO_Control *TC0510NIO = (TC0510NIO_Control *)0x400000;
+static volatile uint16_t *STEER_HIGH = (volatile uint16_t *)0x400018;
+static volatile uint16_t *STEER_LOW = (volatile uint16_t *)0x40001a;
+
+static volatile uint16_t *CPUA_CTRL = (volatile uint16_t *)0x600000;
+
+static volatile uint16_t *SPRITE_RAM = (volatile uint16_t *)0xc00000;
+static volatile uint16_t *SPRITE_FRAME = (volatile uint16_t *)0xc08000;
+#define SPRITE_RAM_SIZE 0x4000
+#define SPRITE_CAR 0x04be
+
+#define ROAD_RAM 0x300000
+
+static volatile uint8_t *SYT_ADDR = (volatile uint8_t *)0x620001;
+static volatile uint8_t *SYT_DATA = (volatile uint8_t *)0x620003;
 
 #else
 

@@ -5,7 +5,7 @@
 #include "sub_cpu.h"
 
 // Loops to wait for the sub CPU, about a quarter of a second. Interrupts might be disabled.
-#define TIMEOUT 60000
+#define TIMEOUT (SHARED_RAM_SIZE > 0x4000 ? 240000 : 60000)     // a sweep of the RAM takes longer
 
 SubBlock *sub_block = (SubBlock *)(SHARED_RAM + SUB_BLOCK_OFFSET);
 

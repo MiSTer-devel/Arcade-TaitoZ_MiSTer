@@ -45,6 +45,10 @@ void level5_handler()
 #if HAS_TC0220IOC
     TC0220IOC->watchdog = 0;
 #endif
+
+#if HAS_TC0510NIO
+    TC0510NIO->watchdog = 0;
+#endif
 }
 
 void level6_handler()
