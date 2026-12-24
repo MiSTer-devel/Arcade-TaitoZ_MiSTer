@@ -2,10 +2,9 @@ import system_consts::*;
 
 // What is different between the Taito Z boards.
 //
-// Only S.C.I. was measured, see docs/discoveries.md. The others are from MAME (taito_z.cpp), so their
-// wait states, mirrors, and what happens at addresses without anything are guesses. All of them have
-// both CPUs at 12 MHz. MAME has 16 MHz for S.C.I., Double Axle and Racing Beat, but on S.C.I. that is
-// wrong.
+// S.C.I. was measured, and most of Double Axle, see docs/discoveries.md. Racing Beat is taken to be the same as
+// Double Axle. The others are from MAME (taito_z.cpp), so their wait states, mirrors, and what happens at
+// addresses without anything are guesses. The CPUs are at 12 MHz, but at 16 MHz on Double Axle and Racing Beat.
 //
 // An address is { bits 23 to 12, mask }.
 
@@ -249,7 +248,7 @@ always_comb begin
     GAME_DBLAXLE: begin
         // TC0510NIO, TC0260DAR, TC0480SCP. 500000 of the sub CPU is for the network
         c.main.rom       = {12'h000, 12'hf80}; // 000000-07ffff
-        c.main.work      = {12'h200, 12'hffc}; // 200000-203fff
+        c.main.work      = {12'h200, 12'hff8}; // 200000-207fff
         c.main.shared    = {12'h210, 12'hff0}; // 210000-21ffff
         c.main.io        = {12'h400, 12'hfc0}; // 400000-43ffff
         c.main.ctrl      = {12'h600, 12'hfe0}; // 600000-61ffff
@@ -261,7 +260,7 @@ always_comb begin
         c.main.open      = 16'h0251;
 
         c.sub.rom        = {12'h000, 12'hfc0}; // 000000-03ffff
-        c.sub.work       = {12'h100, 12'hffc}; // 100000-103fff
+        c.sub.work       = {12'h100, 12'hff8}; // 100000-107fff
         c.sub.shared     = {12'h110, 12'hff0}; // 110000-11ffff
         c.sub.road       = {12'h300, 12'hfe0}; // 300000-31ffff
         c.sub.open       = 16'h0021;
@@ -270,6 +269,7 @@ always_comb begin
         c.obj_level6 = 1'd1;
         c.io_swap = 1'd1;
         c.cpu_16mhz = 1'd1;
+        c.sub_dtack_fast = 1'd1;
         c.io_gear_in0 = 1'd1;
         c.tilemap_480scp = 1'd1;
         c.volume_z80 = 1'd1;
@@ -277,13 +277,13 @@ always_comb begin
 
         c.obj_mso = 1'd1;
         c.obj_rom_4m = 1'd1;
-        c.obj_y = 5'd8;
+        c.obj_y = 5'd9;
     end
 
     GAME_RACINGB: begin
         // TC0510NIO, TC0260DAR, TC0480SCP. d00000 of the sub CPU is for the network
         c.main.rom       = {12'h000, 12'hf80}; // 000000-07ffff
-        c.main.work      = {12'h100, 12'hffc}; // 100000-103fff
+        c.main.work      = {12'h100, 12'hff8}; // 100000-107fff
         c.main.shared    = {12'h110, 12'hff0}; // 110000-11ffff
         c.main.io        = {12'h300, 12'hfc0}; // 300000-33ffff
         c.main.ctrl      = {12'h500, 12'hfe0}; // 500000-51ffff
@@ -295,7 +295,7 @@ always_comb begin
         c.main.open      = 16'h0029;
 
         c.sub.rom        = {12'h000, 12'hfc0}; // 000000-03ffff
-        c.sub.work       = {12'h400, 12'hffc}; // 400000-403fff
+        c.sub.work       = {12'h400, 12'hff8}; // 400000-407fff
         c.sub.shared     = {12'h410, 12'hff0}; // 410000-41ffff
         c.sub.road       = {12'ha00, 12'hfe0}; // a00000-a1ffff
         c.sub.open       = 16'h2001;
@@ -304,6 +304,7 @@ always_comb begin
         c.obj_level6 = 1'd1;
         c.io_swap = 1'd1;
         c.cpu_16mhz = 1'd1;
+        c.sub_dtack_fast = 1'd1;
         c.io_gear_in0 = 1'd1;
         c.tilemap_480scp = 1'd1;
         c.volume_z80 = 1'd1;
@@ -311,7 +312,7 @@ always_comb begin
 
         c.obj_mso = 1'd1;
         c.obj_rom_4m = 1'd1;
-        c.obj_y = 5'd8;
+        c.obj_y = 5'd9;
     end
 
     default: begin

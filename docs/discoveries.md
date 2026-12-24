@@ -1630,6 +1630,55 @@ The address lines that select the tables for 32 x 32 exist, and the TC0370MSO dr
 - The timing of the sprite frame buffer: the write enable, output enable and A14 of one of its RAMs on
   the logic analyzer would show how drawing and showing share it. And what the TC0270MOD does.
 
+## Double Axle
+
+Measured on 2026-12-23 on a US board, with the `dblaxle_test` test ROMs in the sockets of both CPUs and the capture
+card. Racing Beat is taken to be the same in the core, it was not measured.
+
+### Shared RAM
+
+- **The sub CPU has 1 wait state in shared RAM, not 2 as on S.C.I.** Its idle loop in `sub_control` makes 5642
+  rounds in a frame. The core had 5099 with 2 wait states and has 5642 with 1. All the other rows of the page are
+  the same too, also with both CPUs using the RAM, but for one that differs by 1.
+- It is 64 KB, and both CPUs see all of it.
+- Average wait states of the main CPU, from `shared_waits` as on S.C.I.:
+
+| Sub CPU does  | Word or byte | `MOVEM` read | `MOVEM` write | `TAS` |
+|---------------|--------------|--------------|---------------|-------|
+| Nothing       | 0.98         | 8.96         | 7.98          | 1.00  |
+| Read word     | 1.07         | 11.13        | 9.79          | 1.15  |
+| Write word    | 1.07         | 11.13        | 9.79          | 1.15  |
+| `MOVEM` read  | 1.37         | 20.51        | 17.40         | 1.50  |
+| `MOVEM` write | 1.46         | 19.76        | 17.53         | 1.23  |
+
+### RAM mirrors
+
+From the `ram_mirror` page. A hang is an access without DTACK, the watchdog resets the board then.
+
+| CPU  | RAM             | Again at                                   | Hangs              |
+|------|-----------------|--------------------------------------------|--------------------|
+| Main | Work, `200000`  | `204000`                                   |                    |
+| Main | Sprite, `c00000` | `c04000`. Nothing at `c0f000`              |                    |
+| Main | Palette, `800000` | `802000`, `804000`, `810000`, `820000`   |                    |
+| Main | TC0480SCP, `a00000` |                                        | `a1f000`, `90f000` |
+| Sub  | Work, `100000`  | `104000`                                   | `109000`           |
+| Sub  | Road, `300000`  | `302000`, `304000`, `308000`, `310000`     |                    |
+| Sub  | Network, `500000` |                                          | `501000`           |
+
+MAME has the TC0480SCP's RAM at `900000` too. The core does not hang at `900000`, `a1f000` and `500000`.
+
+### Where the layers are
+
+The columns are from raw captures. The road fills the lines from the first to the last column that the board shows,
+which gives where the screen starts: 320 columns of 3.996 capture pixels.
+
+- **The text of the TC0480SCP is where MAME has it. The backgrounds are 1 pixel left of MAME**, all four of them.
+- **Sprites are in the same columns and lines as in MAME.**
+- **The road is 1 pixel left of MAME**, as on S.C.I. when it is seen from the edge of the screen.
+- BG2 with row zoom and the sprites behind the road are as in the core, and different in MAME.
+- The fit of `/stats.json` is not good for this board (3.96 capture pixels for a pixel, match 0.7), so `/board.png`
+  can be off by a pixel. Use `/image.png` for positions.
+
 ## Sprite frame rate of the other Taito Z games
 
 Only S.C.I. was measured on a board. The rest is from the board notes in MAME, the game code, and logs of

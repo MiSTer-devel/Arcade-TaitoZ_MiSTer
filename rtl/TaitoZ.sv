@@ -653,6 +653,8 @@ TC0170ABT #(.WIDTHAD(15)) tc0170abt(
     .ce_cpu,
     .ce_cpu_180,
 
+    .sub_dtack_late(~cfg.sub_dtack_fast),
+
     .MCSn(SHAREDn),
     .MA({ cpu_addr[14:13] & {2{cfg.shared_64k}}, cpu_addr[12:0] }),
     .MDin(cpu_data_out),
@@ -1147,9 +1149,8 @@ TC0100SCN #(.SS_IDX(SSIDX_SCN_0)) scn0(
 
 assign scn0_dtack_n = ~SCN0n & (&cpu_ds_n | scn0_chip_dtack_n);
 
-// No board was measured. The backgrounds are where MAME has them. The text is then one pixel right of MAME, which
-// has that pixel (set_offsets_tx) on the other boards with this chip, but not on these.
-localparam bit [8:0] SCP_HOFS = 9'd358, SCP_VOFS = 9'd254;
+// Measured on a Double Axle board. The text is where MAME has it, and the backgrounds are one pixel left of MAME.
+localparam bit [8:0] SCP_HOFS = 9'd357, SCP_VOFS = 9'd254;
 
 wire SCPn = SCREENn | ~cfg.tilemap_480scp;
 wire scp_chip_dtack_n;

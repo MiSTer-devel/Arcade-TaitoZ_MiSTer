@@ -152,6 +152,7 @@ package system_consts;
         bit        io_coin_high;        // The coin switches are 1 when they are closed, not 0
         bit        io_steer_8;          // The steering wheel is port 8 and 9, not 12 and 13
         bit        cpu_16mhz;           // 16 MHz for both CPUs, not 12 MHz
+        bit        sub_dtack_fast;      // 1 wait state for the sub CPU in shared RAM, not 2
         bit        io_shooter;          // The switches of Battle Shark, not those of S.C.I.
         bit        io_gear_in0;         // The gear shift is on the first switch port, and a reverse gear
 

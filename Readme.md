@@ -14,12 +14,12 @@ The hardware is different for each game. What is different is selected by the fi
 | **Continental Circus** (1987) | Boots, but does not have its own buttons yet |
 | **Chase H.Q.** (1988) | Boots, but does not have its own buttons yet |
 | **Enforce** (1988) | Boots, but does not have its own buttons yet |
-| **Battle Shark** (1989) | Boots, needs an ADC |
+| **Battle Shark** (1989) | Working |
 | **Night Striker** (1989) | Boots, needs an ADC |
 | **Aqua Jack** (1990) | Boots, but does not have its own buttons yet |
 | **Space Gun** (1990) | Stops at its EEPROM check, also needs an ADC |
-| **Double Axle** (1991) | Black screen, needs a TC0480SCP |
-| **Racing Beat** (1991) | Black screen, needs a TC0480SCP |
+| **Double Axle** (1991) | Working |
+| **Racing Beat** (1991) | Working |
 
 ### MRAs
 
@@ -34,7 +34,7 @@ Save states have the registers of both 68000s and of the chips, and all the RAM.
 ## System Components
 
 ### CPU Architecture
-- **Main and sub CPU**: Two Motorola 68000 running at 12MHz
+- **Main and sub CPU**: Two Motorola 68000 running at 12MHz, or 16MHz on Double Axle and Racing Beat
 - **Audio CPU**: Zilog Z80 for sound processing. Battle Shark and Space Gun do not have one
 - **Sound Chips**: Yamaha YM2610 (OPNB) for FM synthesis and ADPCM playback
 

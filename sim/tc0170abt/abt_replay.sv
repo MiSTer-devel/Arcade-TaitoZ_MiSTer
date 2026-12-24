@@ -13,8 +13,8 @@ module abt_replay(
     output [12:0] ra
 );
 
-TC0170ABT #(.SUB_DTACK_LATE(0)) abt(
-    .clk, .ce_cpu, .ce_cpu_180,
+TC0170ABT abt(
+    .clk, .ce_cpu, .ce_cpu_180, .sub_dtack_late(1'b0),
     .MCSn(m_cs_n), .MA(13'h0000), .MDin(0), .MDout(), .MRWn(m_rw), .MUDSn(m_uds_n), .MLDSn(m_lds_n),
     .MDTACKn(m_dtack_n),
     .SCSn(s_cs_n), .SA(13'h1fff), .SDin(0), .SDout(), .SRWn(s_rw), .SUDSn(s_uds_n), .SLDSn(s_lds_n),

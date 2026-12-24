@@ -14,19 +14,19 @@
 //
 // On the board a main CPU access has 1 wait state when it does not have to wait for the sub CPU, but
 // the sub CPU has 2. This chip gives both of them the same timing, the DTACK of the sub CPU just gets
-// there too late to be sampled. SUB_DTACK_LATE adds that clock, set it to 0 to get the timing at the
-// pin.
+// there too late to be sampled. sub_dtack_late adds that clock. On a Double Axle board both have 1.
 //
 // DTACK is low when the CPU is not selected, like for the other chips in this core, so that they can
 // be ORed together. On the real chip it is high then.
 
 module TC0170ABT #(
-    parameter SUB_DTACK_LATE = 1,
     parameter WIDTHAD = 13  // The chip has 13
 ) (
     input             clk,
     input             ce_cpu,
     input             ce_cpu_180,
+
+    input             sub_dtack_late,
 
     // Main CPU
     input             MCSn,     // Pin 94
@@ -79,7 +79,7 @@ wire dtack = active & phase[1];
 wire write = active & phase[2] & ~(sub ? SRWn : MRWn);
 
 assign MDTACKn = MCSn ? 1'b0 : ~(dtack & ~sub);
-assign SDTACKn = SCSn ? 1'b0 : ~(dtack & sub & (phase[2] | (SUB_DTACK_LATE == 0)));
+assign SDTACKn = SCSn ? 1'b0 : ~(dtack & sub & (phase[2] | ~sub_dtack_late));
 
 assign RA = sub ? SA : MA;
 assign RDout = sub ? SDin : MDin;

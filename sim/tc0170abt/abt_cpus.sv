@@ -54,7 +54,7 @@ assign m_din = m_cs_n ? m_rom[m_addr[13:1]] : shared_m_dout;
 assign s_din = s_cs_n ? s_rom[s_addr[13:1]] : shared_s_dout;
 
 TC0170ABT abt(
-    .clk, .ce_cpu, .ce_cpu_180,
+    .clk, .ce_cpu, .ce_cpu_180, .sub_dtack_late(1'b1),
     .MCSn(m_cs_n), .MA(m_addr[13:1]), .MDin(m_dout), .MDout(shared_m_dout), .MRWn(m_rw),
     .MUDSn(m_ds_n[1]), .MLDSn(m_ds_n[0]), .MDTACKn(m_dtack_n),
     .SCSn(s_cs_n), .SA(s_addr[13:1]), .SDin(s_dout), .SDout(shared_s_dout), .SRWn(s_rw),
