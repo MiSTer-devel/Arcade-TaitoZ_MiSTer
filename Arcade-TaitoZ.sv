@@ -212,9 +212,9 @@ localparam CONF_STR = {
     "-;",
     "O[47:46],Stereo Mix,100%,50%,25%,None;",
     "-;",
-    "O[33:32],Rotary Input,Joystick,Paddle,Spinner,D-Pad;",
-    "O[36:34],Rotary Sensitivity,100%,50%,25%,12%,6%,200%,150%,125%;",
-    "O[37],Rotary Invert,No,Yes;",
+    "O[33:32],Steering Input,Joystick,Paddle,Spinner,D-Pad;",
+    "O[36:34],Steering Sensitivity,100%,50%,25%,12%,6%,200%,150%,125%;",
+    "O[37],Steering Invert,No,Yes;",
     "O[45],Gear Shift,Toggle,Hold;",
     "-;",
     "O[38],OSD Pause,No,Yes;",
@@ -606,6 +606,28 @@ function bit [7:0] stick(input [7:0] d);
     return ($signed(d) < 8'sd8 && $signed(d) > -8'sd8) ? 8'd0 : d;
 endfunction
 
+// The directions of a D-pad turn the wheel over several frames
+wire dpad_mode = analog_mode == 2'b11;
+wire [7:0] dpad_p1, dpad_p2;
+
+reg prev_vb;
+always_ff @(posedge clk_sys) prev_vb <= core_vb;
+wire dpad_frame = core_vb & ~prev_vb;
+
+dpad_steering dpad_steering_p1(
+    .clk(clk_sys), .reset(reset | ~dpad_mode), .frame(dpad_frame),
+    .left(input_p1[1]), .right(input_p1[0]),
+    .sensitivity(analog_sens), .invert(analog_invert),
+    .position(dpad_p1)
+);
+
+dpad_steering dpad_steering_p2(
+    .clk(clk_sys), .reset(reset | ~dpad_mode), .frame(dpad_frame),
+    .left(input_p2[1]), .right(input_p2[0]),
+    .sensitivity(analog_sens), .invert(analog_invert),
+    .position(dpad_p2)
+);
+
 always_ff @(posedge clk_sys) begin
     prev_spinner <= { spinner_p2[8], spinner_p1[8] };
     analog_p1 <= 0;
@@ -634,8 +656,8 @@ always_ff @(posedge clk_sys) begin
             end
         end
         2'b11: begin
-            analog_p1 <= sens(input_p1[0] ? 8'h40 : input_p1[1] ? 8'hc0 : 8'h00);
-            analog_p2 <= sens(input_p2[0] ? 8'h40 : input_p2[1] ? 8'hc0 : 8'h00);
+            analog_p1 <= dpad_p1;
+            analog_p2 <= dpad_p2;
             analog_abs <= 1;
         end
     endcase
