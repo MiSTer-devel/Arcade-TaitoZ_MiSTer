@@ -4,7 +4,7 @@ OBJDUMP = m68k-elf-objdump
 MAME = ../util/taito_emu
 PYTHON = uv run --no-project
 SPLIT_ROM = $(PYTHON) ../util/split_rom.py
-VASM = ../util/vasmz80_oldstyle
+Z80ASM = z80asm
 MISTER_HOSTNAME=mister-dev
 
 # Set this to a machine, as user@host, to use the PicoROMs that are connected to it instead of local
@@ -163,7 +163,7 @@ endif
 
 ifneq ($(AUDIO_ASM),)
 $(GAME_DIR)/$(AUDIO_CPU_ROM): $(AUDIO_ASM) $(GLOBAL_DEPS) | $(GAME_DIR)
-	$(VASM) -Fbin -nosym -chklabels -o $@ $<
+	$(Z80ASM) -I $(dir $<) -o $@ $<
 endif
 
 
@@ -176,7 +176,7 @@ $(BUILD_DIR)/%.o: %.s $(GLOBAL_DEPS) | $(BUILD_DIRS)
 	@$(CC) -MMD -o $@ $(CFLAGS) -c $<
 
 $(BUILD_DIR)/%.o: %.chr $(GLOBAL_DEPS) | $(BUILD_DIRS)
-	$(OBJCOPY) -I binary -O default $< $@
+	$(OBJCOPY) -I binary -O elf32-m68k $< $@
 
 $(BUILD_DIR)/cpu.elf: $(OBJS) $(GAME).ld
 	@echo $@

@@ -3,22 +3,26 @@
 ; Modifications made by Artemio Urbina for the 240p Test Suite and MDFourier
 ;==============================================================================;
 ; defines
-    include "sysmacro.inc"
     include "soundcmd.inc" ; shared include with 68K
 
+; Build options, 1 to enable
+VROM_UNIFIED:   equ 0
+VROM_SPLIT:     equ 0
+TARGET_CD:      equ 0
+
 ; Defines for RST usage, in case the locations change later.
-writeDEportA    = $08
-writeDEportB    = $18
-waitYamaha      = $28
+writeDEportA:   equ $08
+writeDEportB:   equ $18
+waitYamaha:     equ $28
 
 ; MIO addresses
-ym0Addr = $E000
-ym0Data = $E001
-ym1Addr = $E002
-ym1Data = $E003
+ym0Addr: equ $E000
+ym0Data: equ $E001
+ym1Addr: equ $E002
+ym1Data: equ $E003
 
-sytMode = $E200
-sytData = $E201
+sytMode: equ $E200
+sytData: equ $E201
 
 
 ;------------------------------------------------------------------------------;
@@ -31,7 +35,7 @@ Start:
 ;==============================================================================;
 
 ;--------------------------------------------------------------------------;
-    org $0008
+    ds      $0008-$
 ;--------------------------------------------------------------------------;
 ; writeDEportA
 ;--------------------------------------------------------------------------;
@@ -47,7 +51,7 @@ Start:
     ret
 
 ;--------------------------------------------------------------------------;
-    org $0018
+    ds      $0018-$
 ;--------------------------------------------------------------------------;
 ; writeDEportB
 ;--------------------------------------------------------------------------;
@@ -63,7 +67,7 @@ Start:
     ret
 
 ;--------------------------------------------------------------------------;
-    org $0028
+    ds      $0028-$
 ;--------------------------------------------------------------------------;
 ; waitYamaha if Busy
 ;--------------------------------------------------------------------------;
@@ -75,7 +79,7 @@ checkLoop:
     ret
 
 ;==============================================================================;
-    org $0038
+    ds      $0038-$
 ;==============================================================================;
 ; IRQ 
 ;==============================================================================;
@@ -87,7 +91,7 @@ IRQ:
 ;==============================================================================;
 ;                             NMI
 ;==============================================================================;
-    org $0066
+    ds      $0066-$
 ;--------------------------------------------------------------------------;
 ; NMI
 ;--------------------------------------------------------------------------;
@@ -299,10 +303,14 @@ MainLoop:
 ; Sets the default program banks. This setup treats the M1 ROM as linear space.
 
 SetDefaultBanks:
-    SetBank 0x1E,8          ; Set $F000-$F7FF bank to bank $1E (30 *  2K)
-    SetBank 0xE,9           ; Set $E000-$EFFF bank to bank $0E (14 *  4K)
-    SetBank 6,0xA           ; Set $C000-$DFFF bank to bank $06 ( 6 *  8K)
-    SetBank 2,0xB           ; Set $8000-$BFFF bank to bank $02 ( 2 * 16K)
+    ld      a,0x1E            ; Set $F000-$F7FF bank to bank $1E (30 *  2K)
+    in      a,(8)
+    ld      a,0xE             ; Set $E000-$EFFF bank to bank $0E (14 *  4K)
+    in      a,(9)
+    ld      a,6               ; Set $C000-$DFFF bank to bank $06 ( 6 *  8K)
+    in      a,(0xA)
+    ld      a,2               ; Set $8000-$BFFF bank to bank $02 ( 2 * 16K)
+    in      a,(0xB)
     ret
 
 ;==============================================================================;
@@ -376,15 +384,15 @@ command_z80_version:
     pop     hl                      ; remove return from stack
 
     ; return a different value based on which version was built
-    ifd VROM_UNIFIED
+    if VROM_UNIFIED
     ld      a,0x0A
     endif
 
-    ifd VROM_SPLIT
+    if VROM_SPLIT
     ld      a,0x0B
     endif
 
-    ifd TARGET_CD
+    if TARGET_CD
     ld      a,0x0C
     endif
 
@@ -561,7 +569,7 @@ command_FMPlay:
 
 .sendnoteL:
     ; Send Note L
-    ld      e,(ix)              ; load pitch L
+    ld      e,(ix+0)              ; load pitch L
     ld      d,0xA1              ; set register
     ld      a,b
     cp      0
@@ -593,13 +601,13 @@ command_FMPlay:
 
 command_FMInitMDF:
     xor     a
-.load_loop_fm1:
+.load_loop_fm1_mdf:
     ld      de,FM_table_1       ; FM base table addr
     call    loadNextFMCommand   ; load command a into de
     rst     writeDEportA        ; write to ports 4 and 5
     inc     a
     cp      29
-    jp      nz,.load_loop_fm1
+    jp      nz,.load_loop_fm1_mdf
 
     xor     a
 .load_loop_fm2:
@@ -611,13 +619,13 @@ command_FMInitMDF:
     jp      nz,.load_loop_fm2
 
     xor     a
-.load_loop_fm5:
+.load_loop_fm5_mdf:
     ld      de,FM_table_5       ; FM base table addr
     call    loadNextFMCommand   ; load command a into de
     rst     writeDEportB        ; write to ports 6 and 7
     inc     a
     cp      29
-    jp      nz,.load_loop_fm5
+    jp      nz,.load_loop_fm5_mdf
 
     xor     a
 .load_loop_fm6:
@@ -679,7 +687,7 @@ command_FMNextMDF:
     rst     writeDEportB        ; send to channel 5/6
 
     ; Send Note L
-    ld      e,(ix)              ; load pitch L
+    ld      e,(ix+0)              ; load pitch L
 
     ld      d,0xA1              ; set register for 1 & 5
     ld      a,b
@@ -765,7 +773,7 @@ loadNextFMCommand:
     add     hl,de           ; add table base from de
     push    hl              ; use the stack to make the copy
     pop     ix
-    ld      e,(ix)          ; load FM data
+    ld      e,(ix+0)          ; load FM data
     ld      d,(ix+1)        ; load FM register
 
     ret
@@ -863,18 +871,18 @@ command_SSGrampCycleStep:
     add     0x10            ; 0x10 steps
     ld      (SSG_FreqFine),a
     cp      0x00
-    jr      nz,.finish_ssg
+    jr      nz,.finish_ssg_step
 
     ; Advance to next Coarse frequency
     ld      a,(SSG_FreqCoarse)
     inc     a
     cp      0x10
-    jp      nz,.update_coarse_ssg
+    jp      nz,.update_coarse_ssg_step
     ld      a,0
-.update_coarse_ssg:
+.update_coarse_ssg_step:
     ld      (SSG_FreqCoarse),a
 
-.finish_ssg:
+.finish_ssg_step:
     ret
 
 ;------------------------------------------------------------------------------;
@@ -1136,7 +1144,7 @@ PlayPCMA:
     ld      a,(PCMcurrChannel)
     add     0x10                ; Base register for start Addr byte 1
     ld      d,a
-    ld      e,(ix)
+    ld      e,(ix+0)
     rst     writeDEportB
 
     ld      a,(PCMcurrChannel)
@@ -1166,7 +1174,7 @@ PlayPCMA:
     jr      z,.reset_enable     ; if so, skip to execution
 
     ; create bitmask for channel
-.loopshifts
+.loopshifts:
     sla     b
     dec     a
     jr      nz,.loopshifts
@@ -1307,7 +1315,7 @@ play_PCMB_RAM_SR:
 
 loadPCMB:
 ; Comment just these parts for NGCD so that execution times are identical
-    ifnd TARGET_CD
+    if 1 - TARGET_CD
 
     call    loadSampleAPCMB
     call    command_PCMBStop
@@ -1326,7 +1334,7 @@ loadPCMB:
     ; samples_PCMB word 1 (low first, then high)
     ;ld     ix,samples_PCMB
     ld      d,0x12
-    ld      a,(ix)
+    ld      a,(ix+0)
     ld      e,a
     rst     writeDEportA
     ld      d,0x13
@@ -1355,7 +1363,7 @@ loadPCMB:
 
 loadSampleAPCMB:
     ; Comment just these parts for NGCD so that execution times are identical
-    ifnd TARGET_CD
+    if 1 - TARGET_CD
 
     ; multiply 'a' (sample entry) by 4
     ld      a,(intPCMB_currSample)
@@ -1378,7 +1386,7 @@ loadSampleAPCMB:
 
 loadRateAPCMB:
     ; Comment just these parts for NGCD so that execution times are identical
-    ifnd TARGET_CD
+    if 1 - TARGET_CD
 
     ; multiply 'a' (sample entry) by 4
     ld      l,a  
@@ -1669,7 +1677,7 @@ execute_RAMTest:
 ;==============================================================================;
 ;                               Vector Tables
 ;==============================================================================;
-    org $800
+    ds      $800-$
 CommandTbl:
     dw      command_null                ; 0x00
     dw      command_SwitchSlot          ; 0x01
@@ -1947,7 +1955,7 @@ CommandTbl:
 ;==============================================================================;
 ;                               FM Tables
 ;==============================================================================;
-    org $0A00
+    ds      $0A00-$
 ;==============================================================================;
 ; FM pitch table, size 12
 FM_pitchTbl:
@@ -2101,7 +2109,7 @@ FM_table_6:
 
 ;==============================================================================;
 ; samples
-    ifd TARGET_CD
+    if TARGET_CD
         include "samples_cd.inc"
     else
         include "samples_cart.inc"
@@ -2113,4 +2121,4 @@ FM_table_6:
 
 ;==============================================================================;
 ; Pad out to 16kb
-    org $4000
+    ds      $4000-$

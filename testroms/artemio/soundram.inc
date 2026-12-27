@@ -1,14 +1,12 @@
 ; Neo-Geo freemlib Sound Driver RAM (edited for the 240p test Suite)
 ;==============================================================================;
 ; Usable RAM exists from 0xF800 to 0xFFFF.
-    dsect
-    org $C000
 ;==============================================================================;
 ; <Sound Driver Section>
 ;==============================================================================;
 
 ; [Commands]
-curCommand          ds 1        ; Current command to handle
+curCommand:         equ $C000                   ; Current command to handle
 
 ;==============================================================================;
 ; <YM2610 Section>
@@ -16,30 +14,29 @@ curCommand          ds 1        ; Current command to handle
 
 ;------------------------------------------------------------------------------;
 ; [FM Data]
-FM_Octave           ds 1        ; Octave for FM
-FM_Note             ds 1        ; Note for FM
-FM_ChannCycle       ds 1        ; Toggle for FM channels
+FM_Octave:          equ curCommand+1            ; Octave for FM
+FM_Note:            equ FM_Octave+1             ; Note for FM
+FM_ChannCycle:      equ FM_Note+1               ; Toggle for FM channels
 
 ;------------------------------------------------------------------------------;
 ; [SSG Data]
-SSG_FreqCoarse      ds 1        ; Coarse SSG frequency for ramp
-SSG_FreqFine        ds 1        ; Fine SSG frequency for ramp
-SSG_NoiseTune       ds 1        ; Noise SSG frequency for ramp
+SSG_FreqCoarse:     equ FM_ChannCycle+1         ; Coarse SSG frequency for ramp
+SSG_FreqFine:       equ SSG_FreqCoarse+1        ; Fine SSG frequency for ramp
+SSG_NoiseTune:      equ SSG_FreqFine+1          ; Noise SSG frequency for ramp
 
 ;==============================================================================;
 ; [ADPCM-A variables]
-PCMnextChannel      ds 1        ; Next available channel 0-5
-PCMcurrChannel      ds 1        ; Currently used channel 0-5
+PCMnextChannel:     equ SSG_NoiseTune+1         ; Next available channel 0-5
+PCMcurrChannel:     equ PCMnextChannel+1        ; Currently used channel 0-5
 
 ;==============================================================================;
 ; [ADPCM-B variables]
-intPCMB_currSample  ds 1        ; Current sample index
-intPCMB_LeftRight   ds 1        ; Left and Right channel output
-intPCMB_SampRateL   ds 1        ; Delta-N Sampling Rate (L)
-intPCMB_SampRateH   ds 1        ; Delta-N Sampling Rate (H)
-intPCMB_Volume      ds 1        ; Channel volume
-intPCMB_Loop        ds 1        ; loop B
+intPCMB_currSample: equ PCMcurrChannel+1        ; Current sample index
+intPCMB_LeftRight:  equ intPCMB_currSample+1    ; Left and Right channel output
+intPCMB_SampRateL:  equ intPCMB_LeftRight+1     ; Delta-N Sampling Rate (L)
+intPCMB_SampRateH:  equ intPCMB_SampRateL+1     ; Delta-N Sampling Rate (H)
+intPCMB_Volume:     equ intPCMB_SampRateH+1     ; Channel volume
+intPCMB_Loop:       equ intPCMB_Volume+1        ; loop B
 
-usedRAM:
+usedRAM:            equ intPCMB_Loop+1
 
-    dend
