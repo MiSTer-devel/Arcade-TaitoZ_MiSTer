@@ -39,10 +39,10 @@ AUDIO_ASM = artemio/sound.asm
 
 # The RAM test can't depend on any RAM working, so it does not use any C.
 # The sound CPU is not used, so it does not have a ROM.
-ifeq ($(TARGET),sci_ramtest)
+ifneq ($(filter %_ramtest,$(TARGET)),)
 SRCS =
 CHR =
-ASM = ramtest/main_sci.s
+ASM = ramtest/main_$(TARGET:_ramtest=).s
 AUDIO_ASM =
 endif
 
@@ -61,7 +61,7 @@ OBJS = $(addprefix $(BUILD_DIR)/, $(SRCS:c=o)) \
 BUILD_DIRS = $(sort $(dir $(OBJS))) 
 GLOBAL_DEPS = Makefile shared_access.inc probe_access.inc
 
-ifeq ($(TARGET),sci_ramtest)
+ifneq ($(filter %_ramtest,$(TARGET)),)
 GLOBAL_DEPS += font.chr $(wildcard ramtest/*.inc)
 endif
 
@@ -114,6 +114,17 @@ SUB_ROM_LOW   = c09-33.6
 SUB_ROM_HIGH  = c09-32.5
 SUB_ROM_SIZE  = 0x10000
 SUB_ASM       = ramtest/sub_sci.s
+else ifeq ($(TARGET),chasehq_ramtest)
+# The names of the US version. The other versions have the same sockets, only IC36 and IC29 are different
+GAME = chasehq
+CPU_ROM_LOW   = b52-138.36
+CPU_ROM_HIGH  = b52-135.29
+CPU_ROM_SIZE  = 0x20000
+SUB_ROM_LOW   = b52-132.39
+SUB_ROM_HIGH  = b52-133.55
+SUB_ROM_SIZE  = 0x10000
+SUB_ASM       = ramtest/sub_chasehq.s
+PICOROM_RESET = cpub_1
 else
 $(error Unknown TARGET "$(TARGET)")
 endif
@@ -122,7 +133,7 @@ SUB_ROM_BITS ?= 512KBit
 
 # What to upload for "make picorom", as "device file size". The device in PICOROM_RESET is the one
 # with its reset pin connected to the board.
-PICOROM_RESET = cpua_low0
+PICOROM_RESET ?= cpua_low0
 PICOROM_UPLOADS  = "cpua_low0 $(CPU_ROM_LOW) 1MBit" "cpua_low1 $(CPU_ROM_HIGH) 1MBit"
 PICOROM_UPLOADS += "cpub_0 $(SUB_ROM_LOW) $(SUB_ROM_BITS)" "cpub_1 $(SUB_ROM_HIGH) $(SUB_ROM_BITS)"
 
