@@ -124,7 +124,7 @@ S.C.I. and Double Axle were compared with real boards. What was measured is in [
 
 - `make releases` writes the MRAs, from the settings in `util/mame2mra.toml`.
 - `testroms` has test programs for S.C.I. and Double Axle that also run on the real boards. There is a RAM test
-  for Chase H.Q. too, it was run on a damaged board.
+  and a sprite test for Chase H.Q. too, both were run on a damaged board.
 - `sim` has a simulator that uses Verilator. To build it and run a game, with the ROM zips in `roms`:
 
       cd sim && make sim && ./sim "../releases/Special Criminal Investigation (World set 1).mra"

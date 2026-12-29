@@ -46,6 +46,14 @@ ASM = ramtest/main_$(TARGET:_ramtest=).s
 AUDIO_ASM =
 endif
 
+# Only needs the main CPU and the sprite RAM
+ifeq ($(TARGET),chasehq_sprite)
+SRCS =
+CHR =
+ASM = sprite/main_chasehq.s
+AUDIO_ASM =
+endif
+
 BUILD_DIR = build/$(TARGET)
 
 # START_PAGE=name selects the first page that is shown, it has its own build directory
@@ -114,7 +122,7 @@ SUB_ROM_LOW   = c09-33.6
 SUB_ROM_HIGH  = c09-32.5
 SUB_ROM_SIZE  = 0x10000
 SUB_ASM       = ramtest/sub_sci.s
-else ifeq ($(TARGET),chasehq_ramtest)
+else ifneq ($(filter chasehq_ramtest chasehq_sprite,$(TARGET)),)
 # The names of the US version. The other versions have the same sockets, only IC36 and IC29 are different
 GAME = chasehq
 CPU_ROM_LOW   = b52-138.36
