@@ -43,6 +43,9 @@ headers X-Grid (sx, ox, sy, oy) and X-Frame-Times; the recordings have X-Frames 
 of the card that are missing in it, from the card's own times). The frames of a
 recording are kept in memory until it ends, 6 MB each for the whole frame at 1080p.
 
+On a Mac the picture comes from AVFoundation. It is converted from what the card sends, so the values of the
+pixels are not exact there as they are on Linux.
+
 Needs opencv and numpy."""
 import sys, time, json, threading, argparse, os, io, tempfile
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -52,6 +55,18 @@ import cv2
 
 SIZES = ((1280, 720), (1920, 1080))
 IDLE = 4.0          # seconds without a request after which the card is closed
+
+
+MAC = sys.platform == "darwin"
+
+def mac_permission(device):
+    """macOS only asks for the camera from the main thread, and OpenCV does not wait for the answer"""
+    for i in range(30):
+        cam = cv2.VideoCapture(device, cv2.CAP_AVFOUNDATION); ok = cam.isOpened(); cam.release()
+        if ok: return
+        if i == 0: print("Waiting for the camera. Click Allow if macOS asks, or see System Settings > Privacy & Security > Camera", flush=True)
+        time.sleep(2)
+    sys.exit("could not open camera %d" % device)
 
 
 class Camera:
@@ -78,10 +93,11 @@ class Camera:
             if time.time() - self.wanted > IDLE: self.wake.clear(); self.wake.wait(); continue
             if cam is None:
                 self.reopen = False
-                cam = cv2.VideoCapture(self.device, cv2.CAP_V4L2)
-                cam.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"BGR3"))
+                cam = cv2.VideoCapture(self.device, cv2.CAP_AVFOUNDATION if MAC else cv2.CAP_V4L2)
+                if not MAC: cam.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"BGR3"))
                 cam.set(cv2.CAP_PROP_FRAME_WIDTH, self.size[0]); cam.set(cv2.CAP_PROP_FRAME_HEIGHT, self.size[1])
-                cam.set(cv2.CAP_PROP_FPS, 60); cam.set(cv2.CAP_PROP_CONVERT_RGB, 0)
+                cam.set(cv2.CAP_PROP_FPS, 60)
+                if not MAC: cam.set(cv2.CAP_PROP_CONVERT_RGB, 0)
                 w, h = int(cam.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cam.get(cv2.CAP_PROP_FRAME_HEIGHT))
             # every frame is taken from the card, or they queue up, but only 20 a second are copied out of it
             ok = cam.grab(); now = time.time(); data = None
@@ -91,6 +107,8 @@ class Camera:
                 if job is not None and job["skip"] > 0: job["skip"] -= 1; job = None
                 if job is None and self.raw is not None and now - taken < 0.05: continue
                 ok, data = cam.retrieve(); taken = now
+                if MAC and ok:      # comes top row first, and the size can change after the first frames
+                    h, w = data.shape[:2]; data = data[::-1]
             if not ok or data is None or data.size != w * h * 3:
                 cam.release(); cam = None
                 with self.lock:
@@ -830,6 +848,7 @@ def main():
     if ideal is None or ideal.shape != (240, 320, 3): sys.exit("no 320x240 ideal picture at %s" % args.ideal)
     size = tuple(int(v) for v in args.size.lower().split("x"))
     if size not in SIZES: sys.exit("--size: " + " or ".join("%dx%d" % s for s in SIZES))
+    if MAC and not args.file: mac_permission(args.device)
     Handler.camera = Still(args.file) if args.file else Camera(args.device, size); Handler.analysis = Analysis(ideal[..., ::-1].copy())
     server = ThreadingHTTPServer((args.bind, args.port), Handler)
     print("video_view on http://%s:%d" % (args.bind, args.port), flush=True)
