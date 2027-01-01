@@ -63,7 +63,7 @@ LDLIBS=$(shell pkg-config --libs sdl2)
 
 HDL_SRC  = ../rtl/fx68k/hdl/verilator/fx68k.sv ../rtl/fx68k/hdl/verilator/fx68kAlu.sv ../rtl/fx68k/hdl/verilator/uaddrPla.sv
 HDL_SRC += ../rtl/system_consts.sv ../rtl/rom_cache.sv
-HDL_SRC += ../rtl/TaitoZ.sv ../rtl/video_timing.sv ../rtl/gear_indicator.sv ../rtl/screen_mirror.sv ../rtl/adc0809.sv ../rtl/stick_position.sv ../rtl/game_board_config.sv ../rtl/address_translator.sv
+HDL_SRC += ../rtl/TaitoZ.sv ../rtl/video_timing.sv ../rtl/gear_indicator.sv ../rtl/screen_mirror.sv ../rtl/adc0809.sv ../rtl/stick_position.sv ../rtl/pedal.sv ../rtl/rumble.sv ../rtl/game_board_config.sv ../rtl/address_translator.sv
 HDL_SRC += ../rtl/tc0100scn.sv ../rtl/tc0150rod.sv ../rtl/tc0480scp.sv ../rtl/tc0370mso.sv ../rtl/sprite_draw.sv ../rtl/tc0170abt.sv ../rtl/tc0220ioc.sv ../rtl/tc0140syt.sv ../rtl/tc0110pr.sv ../rtl/tc0260dar.sv
 HDL_SRC += ../rtl/ram.sv ../rtl/jtframe_frac_cen.v ../rtl/memory_stream.sv ../rtl/savestates.sv ../rtl/savestate_m68k.sv ../rtl/ddram.sv
 HDL_SRC += ../rtl/audio_mix.sv ../sys/iir_filter.v

@@ -1679,9 +1679,105 @@ which gives where the screen starts: 320 columns of 3.996 capture pixels.
 - The fit of `/stats.json` is not good for this board (3.96 capture pixels for a pixel, match 0.7), so `/board.png`
   can be off by a pixel. Use `/image.png` for positions.
 
+## Chase H.Q.
+
+The sprites were measured on a US board (`chasehqu`) with a test ROM on the main CPU and an HDMI capture. That board is
+damaged, see the end of this section. The rest is from the data of the ROMs and PROMs, the PALs of the CPU board and MAME. Where nothing
+is known, the core does what was measured on S.C.I.
+
+### Drawing a sprite
+
+The words of a sprite are those of S.C.I., with 7 bits for both zooms (bits 9-15 of the first word, 0-6 of the second) and 11 for
+the tile. Bits 9-13 of the third word and 11-15 of the last one do nothing. There are 256 sprites at `d00000`-`d007ff`, and they repeat every
+2 KB. There is no end mark. Only pen 0 is transparent.
+
+| Horizontal zoom | Size | Map ROM (B52-38) | Chunks of 16 x 16 | Graphics |
+|---|---|---|---|---|
+| 64-127 | 128 x 128 | `00000` + tile * 128 | 8 x 8 | B52-34 to 37 |
+| 32-63 | 64 x 128 | `40000` + tile * 64 | 4 x 8 | B52-30 to 33 |
+| 0-31 | 32 x 128 | `60000` + tile * 32 | 2 x 8 | B52-30 to 33 |
+
+- **Position.** The first column is at X, and the 128 lines start at Y - 9, both as on S.C.I. (if the TC0100SCN has the same offset). A smaller
+  sprite is at the end of the 128 lines. X and Y wrap at 512.
+- **B52-49 is the horizontal zoom.** 16 bytes for each zoom, one for each slice of 8 pixels, and only the first 4 or 8 are used by
+  the smaller sprites. A bit is 1 for a pixel that is left out, bit 0 is the left one. The rows have zoom + 1 pixels, and
+  every byte is one of the patterns that the TC0380BSH of S.C.I. has for that number of pixels. A flip mirrors the sprite before this.
+- **The groups of 4 bytes start with the second one** and end with the first, for 64 and 128 pixels. This is an inference: address A2 of the ROM is
+  stuck low on the board, and it reads the groups 0, 2, 2, 0 (128 pixels) and 0, 0 (64). A3 is then the one of 1, 2, 3, 0. S.C.I. has the same for 64 pixels.
+- **B52-50 is the vertical zoom.** The address is flip Y, 7 bits of zoom and 7 bits of position, like C09-16 but twice as
+  large. There are always zoom + 1 lines, the last ones of the 128, also where the ROM has 4 for less. `ff` is none in S.C.I., but here it can be line 127 with bit
+  7, which is set in the first line that is used. All 128 zooms were compared with the board, for sprites of 32 pixels.
+- B52-51 has only flags for the 2nd and 3rd line, like bits 6 and 7 of C09-16.
+- A later sprite is in front of an earlier one, also with another priority bit. Both priorities are in front of the tilemaps and behind the text. The road was
+  not tested.
+
+### Sprite timing
+
+The level 4 interrupt is at the end of the picture, at line 240 (measured with a palette change, to half a line).
+
+- **A new list is drawn and shown in every frame**, not in every second one.
+- **The list is not copied.** The chip reads a sprite just before it is drawn. The first one is read 35.9 lines after the interrupt, at 13.7.
+- **The rate is that of S.C.I.**, 2752 pixels in a line (43 readings of 64 pixels). A sprite of 128 x 128 takes 5.97 lines.
+- **A sprite takes its width, 32, 64 or 128, times its lines, and at least 4 lines.** A smaller horizontal zoom, or not being on the screen, saves nothing.
+- **The drawing ends at 7.6**, 256 lines after it started. That is 43 sprites of 128 x 128. The lines are drawn from the last one up, so a sprite that is not
+  finished has only its lower part, and the ones after it are not drawn.
+- **The frame buffers change between lines 7 and 8.** Lines 0 to 7 of the picture have the sprites of the frame before. A list that is
+  written right after the interrupt before picture 1 is shown in lines 8 to 239 of picture 2, and in lines 0 to 7 of picture 3.
+- A read of the sprite RAM takes the main CPU 13.2 clocks on average (`tst.w (a2)`), and 8 of the other RAMs. It does not depend on the drawing.
+
+**Faults of the board:** A2 of B52-49 is stuck low, the road RAM is bad, and because of a fault at the palette bits 2, 3 and 7 of the colour
+could not be measured.
+
+A model with these rules, and with A2 low, has the same pixels as the board in 10 scenes: all sizes, flips, zooms, screen edges and sprites on top of each
+other. So only the order of the groups is not confirmed. `util/sprite_model.py` has the model with the inferred order, and the sprites of the core are the same as it.
+
+### Priority
+
+The PROM B52-01 (IC7, 256 x 4) has 0 or 3 at each address, and only uses the lower half. It is
+`(A0 | A1 & A6) & ~A4`. That is the order of S.C.I. if A0 and A1 are a pixel of a sprite with priority bit 0 and 1,
+A4 is the text of the TC0100SCN and A6 is `RTB10`. The wiring is inferred from this. What selects between the road and
+the tilemaps was not found.
+
+### In the core
+
+- The CPU gets to the sprite RAM with the timing of the TC0370MSO.
+- The screen starts at the same column of the sprites, the road and the tilemaps as on S.C.I. So the tilemaps are 2 columns
+  and the road is 1 column further left than in MAME.
+- Ports 8 to 11 of the TC0040IOC are read by the game and give `ff`.
+- The game copies its sprite list in the first 3 lines of vertical blank, in every second frame of play (in MAME).
+- The game sets the volumes at `e400`-`e403` of the sound CPU much higher than the other games. The core has a lower gain for it, to be as loud as MAME.
+- With DIP switch A:2 on the pedals are analog, with 3 bits of Gray code from `000` to `100`. The speed that the car
+  gets to is different for each of the 8 positions (in MAME).
+- There is no motor board. On the board nothing gives DTACK at `e00000` then (PAL B52-118), the core does. It also reads `55` at
+  `e00203`, which the game waits for with the setting for the deluxe cabinet. The core uses some of the writes for rumble.
+
+### Motor board commands
+
+With both DIP switches A:1 and A:2 on, the game writes to `e00000`-`e003ff`. This is from the game code and a log of play in MAME, the
+program of the motor board is not known. Bytes at odd addresses, a word has its low byte first:
+
+| Address | Value |
+|---|---|
+| `e00001` | `ff` when the game starts to use the motors. The game only sends the rest while this is not 0 |
+| `e00011`, `e00013` | Speed |
+| `e00021` | What happens to the car. `08` on the road and `07`, `0c`, `0d` or `0e` off it, in every frame. `05` a bump, `0a` a crash. `09` was not seen |
+| `e00203` | The game writes `aa`, the board answers `55` |
+
+## Vibration outputs
+
+Bits of the main CPU's control register, from the game code and logs of play in MAME:
+
+| Game | Bit | |
+|---|---|---|
+| S.C.I. | 7 | On for 2 frames at a time while the car hits something. The service mode has a test for it, and one for the lamps on bits 5 and 6 |
+| Double Axle | 2 | On for 60 frames or more. DIP switch B:5, where the version has it, turns it off. Power Wheels did not turn it on in a test drive on the core |
+| Battle Shark | 2 | Only seen in the code. The service mode turns it on while the fire button is pressed |
+| Chase H.Q. | none | Bits 5 and 6 are lamps |
+| Racing Beat | none | |
+
 ## Sprite frame rate of the other Taito Z games
 
-Only S.C.I. was measured on a board. The rest is from the board notes in MAME, the game code, and logs of
+Only S.C.I. and the sprites of Chase H.Q. were measured on a board. The rest is from the board notes in MAME, the game code, and logs of
 the sprite RAM for the first two minutes of each game's attract mode in MAME. So the rates in the last
 column are what the **games** do. They show what the hardware does only where this is stated.
 
@@ -1708,8 +1804,7 @@ column are what the **games** do. They show what the hardware does only where th
   sets `200058`, so it only uses one list. The counter that it increments is not read either.
 - **Chase H.Q. limits itself to 30 Hz.** `040022` counts vblanks and only copies the list in even frames
   while the game is running. The count starts at any frame, so it does not know the phase of the
-  hardware. On other screens it copies the list every frame. This suggests that the hardware flips every frame, but is
-  not proof.
+  hardware. On other screens it copies the list every frame. The hardware does flip every frame, that was measured.
 - **Battle Shark and Night Striker** write one list every frame, without any reference to a cycle of two frames.
   Battle Shark has the same sprite chips as S.C.I., so either the flip rate is an option of the board or half
   of its positions are never shown. At the speed measured on S.C.I., 174 full-size sprites fit in one frame and
@@ -1737,7 +1832,7 @@ plain RAM, palette and tilemap RAM were logged in MAME from reset and through tw
 So if the Battle Shark board does flip every frame, that has to come from the board: a pin of one of the custom chips, a
 PAL, or a different revision of a chip.
 
-Not known: the flip rate of the Chase H.Q., Night Striker and Battle Shark boards, and which chip on the S.C.I.
+Not known: the flip rate of the Night Striker and Battle Shark boards, and which chip on the S.C.I.
 board divides the frame rate by two. The source of level 6 on the S.C.I. board should lead to it.
 
 ## S.C.I. PAL equations

@@ -12,7 +12,7 @@
 #include <cstdio>
 #include <iterator>
 
-static const char *game_names[N_GAMES] = {"sci", "sciu", "sci_test"};
+static const char *game_names[N_GAMES] = {"sci", "sciu", "sci_test", "chasehq"};
 static const char *board_names[N_BOARDS] = {"contcirc", "chasehq", "enforce", "bshark", "sci", "nightstr", "aquajack", "spacegun", "dblaxle", "racingb"};
 
 game_t game_find(const char *name)
@@ -67,7 +67,7 @@ static bool load_prio_prom(const char *name)
 }
 
 // Four 16-bit ROMs that make a 64-bit word, the first one has the low bits
-static void load_sprites(const char *const (&names)[4])
+static void load_sprites(const char *const (&names)[4], uint32_t base = OBJ_DATA_DDR_BASE)
 {
     for (int i = 0; i < 4; i++)
     {
@@ -81,8 +81,8 @@ static void load_sprites(const char *const (&names)[4])
         std::vector<uint8_t> bytes[2];
         for (size_t n = 0; n < data.size(); n++)
             bytes[n & 1].push_back(data[n]);
-        gSimCore.mDDRMemory->load_data(bytes[0], OBJ_DATA_DDR_BASE + i * 2, 8);
-        gSimCore.mDDRMemory->load_data(bytes[1], OBJ_DATA_DDR_BASE + i * 2 + 1, 8);
+        gSimCore.mDDRMemory->load_data(bytes[0], base + i * 2, 8);
+        gSimCore.mDDRMemory->load_data(bytes[1], base + i * 2 + 1, 8);
     }
 }
 
@@ -139,6 +139,35 @@ static void load_sci_test()
     load_sci();
 }
 
+static void load_chasehq()
+{
+    g_fs.addSearchPath("../roms/chasehq.zip");
+
+    load_audio("b52-137.51");
+    load_prio_prom("b52-01.7");
+
+    gSimCore.mSDRAM->load_data("b52-130.36", CPU_ROM_SDR_BASE + 1, 2);
+    gSimCore.mSDRAM->load_data("b52-136.29", CPU_ROM_SDR_BASE + 0, 2);
+    gSimCore.mSDRAM->load_data("b52-131.37", CPU_ROM_SDR_BASE + 0x40001, 2);
+    gSimCore.mSDRAM->load_data("b52-129.30", CPU_ROM_SDR_BASE + 0x40000, 2);
+    gSimCore.mSDRAM->load_data("b52-132.39", SUB_ROM_SDR_BASE + 1, 2);
+    gSimCore.mSDRAM->load_data("b52-133.55", SUB_ROM_SDR_BASE + 0, 2);
+
+    gSimCore.mSDRAM->load_data("b52-29.27", SCN0_ROM_SDR_BASE, 1);
+    gSimCore.mSDRAM->load_data("b52-28.4", ROAD_ROM_SDR_BASE, 1);
+
+    gSimCore.mSDRAM->load_data("b52-115.71", ADPCMA_ROM_SDR_BASE + 0x000000, 1);
+    gSimCore.mSDRAM->load_data("b52-114.72", ADPCMA_ROM_SDR_BASE + 0x080000, 1);
+    gSimCore.mSDRAM->load_data("b52-113.73", ADPCMA_ROM_SDR_BASE + 0x100000, 1);
+    gSimCore.mSDRAM->load_data("b52-116.70", ADPCMB_ROM_SDR_BASE, 1);
+
+    load_sprites({"b52-34.5", "b52-35.7", "b52-36.9", "b52-37.11"});
+    load_sprites({"b52-30.4", "b52-31.6", "b52-32.8", "b52-33.10"}, OBJ1_DATA_DDR_BASE);
+    gSimCore.mDDRMemory->load_data("b52-38.34", OBJ_MAP_DDR_BASE, 1);
+    gSimCore.mDDRMemory->load_data("b52-50.66", OBJ_ZOOM_DDR_BASE, 1);
+    gSimCore.mDDRMemory->load_data("b52-49.68", OBJ_ZOOM_DDR_BASE + 0x10000, 1);
+}
+
 bool game_init(game_t game, const char *rom_path)
 {
     g_fs.clearSearchPaths();
@@ -157,11 +186,15 @@ bool game_init(game_t game, const char *rom_path)
     case GAME_SCI_TEST:
         load_sci_test();
         break;
+    case GAME_CHASEHQ:
+        load_chasehq();
+        gSimCore.SetBoard(BOARD_CHASEHQ);
+        return true;
     default:
         return false;
     }
 
-    // It is the same board for all of them
+    // It is the same board for the others
     gSimCore.SetBoard(BOARD_SCI);
     return true;
 }

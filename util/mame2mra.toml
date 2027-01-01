@@ -10,16 +10,17 @@ audiocpu = 3
 tc0150rod = 6
 sub = 7
 spritemap = 8
+sprites2 = 11
 user2 = [       # only these, in this order
-    { id = 9, crc = ["7245a6f6", "10728853", "643e8bfc"] },             # sprite zoom
-    { id = 10, crc = ["2ee9c404", "cd8ffd80", "2926bf27", "71217472"] } # priority of the layers, every game has one of them
+    { id = 9, crc = ["7245a6f6", "10728853", "643e8bfc", "c189781c", "60dd2ed1"] },     # sprite zoom, a game has the first three or the last two
+    { id = 10, crc = ["2ee9c404", "cd8ffd80", "2926bf27", "71217472", "89719d17"] } # priority of the layers, every game has one of them
 ]
 
 # The first byte is game_t in rtl/system_consts.sv, it selects the hardware in rtl/game_board_config.sv.
 # There are only MRAs for games that are not commented out.
 [machines]
 #contcirc = "00 00"
-#chasehq = "01 00"
+chasehq = "01 00"
 #enforce = "02 00"
 bshark = "03 00"
 sci = "04 00"
@@ -35,6 +36,7 @@ racingb = "09 00"
 default.snes = "B,A,X,Y,Start,Select"
 default.game = "Btn1,Btn2,Btn3,Btn4,-,-,Start,Coin,Pause,SS"
 bshark = { snes = "B,A,Start,Select", game = "Fire,Warp,-,-,-,-,Start,Coin,Pause,SS" }
+chasehq = { snes = "B,A,X,Y,Start,Select", game = "Accelerator,Brake,Nitro,Gear,-,-,Start,Coin,Pause,SS" }
 dblaxle = { snes = "B,A,X,Y,R,Start,Select", game = "Accelerator,Brake,Nitro,Gear,Reverse,-,Start,Coin,Pause,SS" }
 racingb = { snes = "B,A,X,Y,Start,Select", game = "Accelerator,Brake,Pit In,Gear,-,-,Start,Coin,Pause,SS" }
 sci = { snes = "B,A,X,Y,R,Start,Select", game = "Accelerator,Brake,Nitro,Gear,Gun,-,Start,Coin,Pause,SS" }
@@ -124,9 +126,14 @@ high = """
 # Used for _alternatives/_<PRETTY_NAME>/ subdirectories
 # Only parent machines need to be defined here
 bshark = "Battle Shark"
+chasehq = "Chase H.Q."
 dblaxle = "Double Axle"
 racingb = "Racing Beat"
 sci = "Special Criminal Investigation"
+
+# Defaults of DIP switches that differ from MAME, also for the clones. The names are those of MAME
+[dip_defaults]
+dblaxle = { "Gear shift" = "Inverted" }
 
 [abbreviations]
 # Dip switch name abbreviations (24 character limit)
@@ -142,6 +149,10 @@ sci = "Special Criminal Investigation"
 "Same as Start" = "Same"
 "Partial Vibration" = "Partial"
 "All The Time Vibration" = "Always"
+"Upright / Steering Lock" = "Upright Lock"
+"Upright / No Steering Lock" = "Upright No Lock"
+"Full Throttle Convert, Cockpit" = "Cockpit"
+"Full Throttle Convert, Deluxe" = "Deluxe"
 "4 Coins/1 Credit" = "4C/1C"
 "3 Coins/1 Credit" = "3C/1C"
 "2 Coins/1 Credit" = "2C/1C"

@@ -139,6 +139,12 @@ int main(int argc, char **argv)
         sscanf(stick, "%d,%d", &stick_x, &stick_y);
     gSimCore.mTop->stick_x = stick_x & 0xff;
     gSimCore.mTop->stick_y = stick_y & 0xff;
+    // SIM_PEDALS=gas,brake has the position of the analog pedals, 0 to 255
+    int pedal_gas = 0, pedal_brake = 0;
+    if (const char *pedals = getenv("SIM_PEDALS"))
+        sscanf(pedals, "%d,%d", &pedal_gas, &pedal_brake);
+    gSimCore.mTop->pedal_gas = pedal_gas & 0xff;
+    gSimCore.mTop->pedal_brake = pedal_brake & 0xff;
     gSimCore.mTop->dswa = dipswitch_a;
     gSimCore.mTop->dswb = dipswitch_b;
 

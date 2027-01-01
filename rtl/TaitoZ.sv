@@ -5,7 +5,8 @@ import system_consts::*;
 // docs/discoveries.md.
 //
 // Missing: the motor board of the moving cabinets, and the network of Double Axle and Racing Beat. The boards that
-// have no TC0370MSO also need their own sprite chips and buttons, and Space Gun an EEPROM.
+// have neither a TC0370MSO nor the TC0020VAR of Chase H.Q. also need their own sprite chips and buttons, and Space Gun
+// an EEPROM.
 
 module TaitoZ(
     input             clk,
@@ -37,6 +38,14 @@ module TaitoZ(
     // An analog stick for the games with a sight, positive is right and down
     input       [7:0] stick_x,
     input       [7:0] stick_y,
+
+    // Accelerator and brake of the driving games, 0 is released
+    input       [7:0] pedal_gas,
+    input       [7:0] pedal_brake,
+
+    // Strength of the large and the small motor in a gamepad
+    output      [7:0] rumble_large,
+    output      [7:0] rumble_small,
 
     input       [7:0] dswa,
     input       [7:0] dswb,
@@ -299,9 +308,13 @@ auto_save_adaptor #(.N_BITS(89), .SS_IDX(SSIDX_GLOBAL)) regs_ss(
 // It was measured at 12 MHz on S.C.I. The boards of Double Axle and Racing Beat have a 32 MHz crystal and 68000s
 // for 16 MHz.
 
+// A pause starts right after the frame buffers of the sprites changed, because it shows the same one again and again, and
+// normally the lines are cleared after they were shown
+wire pause_time = cfg.obj_late ? global_vcnt == 9'd7 && global_hcnt == 9'd366 : global_vcnt == 9'd240 && global_hcnt == 9'd0;
+
 always_ff @(posedge clk) begin
     if (reset) paused <= 0;
-    else if (ce_pixel && global_vcnt == 9'd240 && global_hcnt == 0) paused <= pause | ss_state != SST_IDLE;
+    else if (ce_pixel && pause_time) paused <= pause | ss_state != SST_IDLE;
 end
 
 wire cpus_run = ~paused | ss_run;
@@ -415,6 +428,10 @@ wire [15:0] rom_q, workram_q, shared_main_q, scn0_data_out, scp_data_out, color_
 wire [7:0]  io_data_out, adc_data_out;
 wire [3:0]  syt_cpu_dout;
 
+// The motor board of the deluxe cabinet. The game waits for the 55 that its CPU writes when it is ready
+wire motor_sel = cfg.motor_board & ~cpu_as_n & cpu_fc[1:0] != 2'b11 & cpu_word_addr[23:10] == 14'h3800;
+wire motor_ready = motor_sel & cpu_word_addr[9:1] == 9'h101;
+
 always_comb begin
     cpu_data_in = main_ss_sel ? main_ss_data :
                   ~ROMn    ? rom_q :
@@ -427,6 +444,7 @@ always_comb begin
                   ~SCREENn ? (cfg.tilemap_480scp ? scp_data_out : scn0_data_out) :
                   ~OBJECTn ? objram_q :
                   ~MAIN_ROADn  ? rod_data_out :
+                  motor_ready  ? 16'hff55 :
                   16'hffff;
 end
 
@@ -768,6 +786,12 @@ sdr_share sdr_share(
 wire int_adc;
 wire int_line = ce_pixel & global_vcnt == vblank_line & ~paused;
 
+// The frame buffers of the sprites change with the interrupt, but on Chase H.Q. at the end of line 7 of the picture, and
+// its lines 0-7 show the frame before. The time to draw a list ends just before that, and the next one starts 6 lines later
+wire [8:0] obj_flip_line = cfg.obj_late ? 9'd7 : vblank_line;
+wire [8:0] obj_start_line = cfg.obj_late ? 9'd13 : vblank_line + 9'd5;
+wire [8:0] obj_stop_line = cfg.obj_late ? 9'd7 : vblank_line - 9'd1;
+
 assign cpu_ipl_n = main_ss_irq ? ~3'd7 : (int6 | int_adc) ? ~3'd6 : int_vblank ? ~cfg.vblank_level : ~3'd0;
 assign sub_ipl_n = sub_ss_irq ? ~3'd7 : sub_int_vblank ? ~cfg.vblank_level : ~3'd0;
 
@@ -780,8 +804,10 @@ always_ff @(posedge clk) begin
         int_vblank <= 1;
         sub_int_vblank <= 1;
         int6_frame <= ~int6_frame;
-        if (~int6_frame | cfg.obj_60hz) obj_buffer <= ~obj_buffer;
+        if ((~int6_frame | cfg.obj_60hz) & ~cfg.obj_late) obj_buffer <= ~obj_buffer;
     end
+
+    if (cfg.obj_late && ce_pixel && ~paused && global_vcnt == obj_flip_line && chip_pixel == 9'd2) obj_buffer <= ~obj_buffer;
 
     if (int_line && chip_pixel == 9'd18 && int6_frame && cfg.obj_level6) int6 <= 1;
 
@@ -813,17 +839,28 @@ always_ff @(posedge clk) begin
     if (reset) gear_shifted <= 0;
 end
 
+wire gas, brake;
+wire [2:0] gas_position, brake_position;
+
+pedal gas_pedal(.clk, .level(pedal_gas), .pressed(gas), .position(gas_position));
+pedal brake_pedal(.clk, .level(pedal_brake), .pressed(brake), .position(brake_position));
+
 logic [7:0] IN0, IN1, IN2;
 
 always_comb begin
-    IN0 = { 2'b00, joystick_p1[5], 1'b0, coin[1:0] ^ {2{cfg.io_coin_high}}, joystick_p1[8], 1'b0 };
-    IN1 = { 2'b00, joystick_p1[4], gear_high, start[0], joystick_p1[9], 1'b0, joystick_p1[6] };
+    IN0 = { 2'b00, brake, 1'b0, coin[1:0] ^ {2{cfg.io_coin_high}}, joystick_p1[8], 1'b0 };
+    IN1 = { 2'b00, gas, gear_high, start[0], joystick_p1[9], 1'b0, joystick_p1[6] };
     IN2 = 8'd0;
+
+    if (cfg.io_pedals & dswa[1]) begin
+        IN0[7:5] = ~brake_position;
+        IN1[7:5] = ~gas_position;
+    end
 
     // S.C.I. has its gun where this has the gear shift, and nothing where the reverse gear is
     if (cfg.io_gear_in0) begin
-        IN0 = { joystick_p1[8], 1'b0, joystick_p1[5], 1'b0, coin[1:0], gear_high, 1'b0 };
-        IN1 = { 2'b00, joystick_p1[4], 1'b0, start[0], joystick_p1[9], 1'b0, joystick_p1[6] };
+        IN0 = { joystick_p1[8], 1'b0, brake, 1'b0, coin[1:0], gear_high, 1'b0 };
+        IN1 = { 2'b00, gas, 1'b0, start[0], joystick_p1[9], 1'b0, joystick_p1[6] };
     end
 
     // The directions are for the version of the game with a joystick, on the others they are only in its test
@@ -833,6 +870,29 @@ always_comb begin
         IN2 = { joystick_p1[5:4], joystick_p1[1], joystick_p1[0], joystick_p1[2], joystick_p1[3], start[1:0] };
     end
 end
+
+// The motor of the wheel or grip, and the commands for the motor board
+wire motor_write = motor_sel & ~cpu_rw & ~cpu_ds_n[0];
+reg  motor_write_prev;
+always_ff @(posedge clk) motor_write_prev <= motor_write;
+
+wire [7:0] motor_large, motor_small;
+
+rumble rumble(
+    .clk,
+    .reset,
+    .frame(int_line && chip_pixel == 9'd2),
+
+    .vibration(|(cpu_ctrl & cfg.vibration)),
+
+    .motor_write(motor_write & ~motor_write_prev),
+    .motor_addr(cpu_word_addr[9:1]),
+    .motor_data(cpu_data_out[7:0]),
+
+    .level_large(motor_large), .level_small(motor_small)
+);
+
+assign { rumble_large, rumble_small } = paused ? 16'd0 : { motor_large, motor_small };
 
 // The analog stick, and the two knobs that adjust it in the center
 wire [7:0] adc_x, adc_y;
@@ -878,6 +938,10 @@ wire [3:0] io_reg = ~cfg.io_port ? { io_addr[3:1], io_addr[0] ^ cfg.io_swap } :
                     (cfg.io_steer_8 & io_port[3:1] == 3'b100) ? { 3'b110, io_port[0] } :
                     io_port;
 
+// Chase H.Q. also reads ports 8 to 11, nothing is known to be connected there
+wire [7:0] ioc_data_out;
+assign io_data_out = (cfg.io_port & ~io_addr[0] & io_reg[3:2] == 2'b10) ? 8'hff : ioc_data_out;
+
 TC0220IOC #(.SS_IDX(SSIDX_IOC)) tc0220ioc(
     .clk,
 
@@ -891,7 +955,7 @@ TC0220IOC #(.SS_IDX(SSIDX_IOC)) tc0220ioc(
     .OEn(0),
 
     .Din(io_data),
-    .Dout(io_data_out),
+    .Dout(ioc_data_out),
 
     .COIN_LOCK_A(),
     .COIN_LOCK_B(),
@@ -986,9 +1050,10 @@ m68k_ram #(.WIDTHAD(13)) obj_ram(
     .q(obj_ram_q)
 );
 
+wire        has_obj = cfg.obj_mso | cfg.obj_var;
 wire        sprite_valid /* verilator public_flat */;
 wire [63:0] sprite_data;
-wire [6:0]  sprite_lines;
+wire [7:0]  sprite_lines;
 
 TC0370MSO #(.SS_IDX(SSIDX_MSO)) tc0370mso(
     .clk,
@@ -996,10 +1061,11 @@ TC0370MSO #(.SS_IDX(SSIDX_MSO)) tc0370mso(
     .reset,
 
     .run(~paused),
+    .big(cfg.obj_var),
 
     .pixel(chip_pixel),
-    .start_line(global_vcnt == vblank_line + 9'd5 && (int6_frame | cfg.obj_60hz) && cfg.obj_mso),
-    .stop_line(global_vcnt == vblank_line - 9'd1 && (~int6_frame | cfg.obj_60hz)),
+    .start_line(global_vcnt == obj_start_line && (int6_frame | cfg.obj_60hz) && has_obj),
+    .stop_line(global_vcnt == obj_stop_line && (~int6_frame | cfg.obj_60hz)),
 
     .SEL(obj_sel),
     .RA(obj_list_addr),
@@ -1027,8 +1093,11 @@ sprite_draw #(.SS_IDX(SSIDX_OBJ_FB)) sprite_draw(
     .draw_buffer(obj_buffer),
     .clear(~paused & (~int6_frame | cfg.obj_60hz)),     // Not in a pause, it shows the same frame many times
 
+    .read_late(cfg.obj_late & global_vcnt == obj_flip_line),
+
     .y_offset(cfg.obj_y),
     .rom_4m(cfg.obj_rom_4m),
+    .big(cfg.obj_var),
 
     .idle(obj_idle),
 
@@ -1300,16 +1369,33 @@ TC0150ROD #(.SS_IDX(SSIDX_ROAD)) tc0150rod(
 //    Q2, Q1   0: tilemaps, 1: road, 2: sprites
 //    Q3       bit 2 of the road's color. Bit 3 is 0, and bits 10 and 11 are 1
 
+// Chase H.Q. has B52-01 (IC7) on the CPU board. It only decides if a sprite is shown. The wiring is not known, this is
+// inferred from its data, which is the order of S.C.I. with it:
+//
+//    A0       a sprite pixel in front of the road
+//    A1       a sprite pixel behind the road
+//    A4       the text of the TC0100SCN
+//    A6       RTB10, there is no road
+//
+//    Q1, Q2   0: tilemaps or road, 3: sprites. What selects the road there was not found, it is the order above
+
 (* ramstyle = "MLAB, no_rw_check" *) reg [2:0] prio_prom[256] /* verilator public_flat */;
 reg [2:0] prio_q;
 
-wire [7:0] prio_addr = {
+wire obj_opaque = obj_color[3:0] != 4'd0 & has_obj;
+wire no_road = road_color[10] | cfg.no_road;
+
+wire show_text = scn0_dot_color[14:13] == 2'b01;     // Its code is 010, the backgrounds have others
+
+wire [7:0] prio_addr = cfg.obj_var ? {
+    1'b0, no_road, 1'b0, show_text, 2'b00, obj_opaque & obj_behind, obj_opaque & ~obj_behind
+} : {
     obj_ctrl[2],
     cfg.tilemap_480scp ? scp_dot_color[15:13] : scn0_dot_color[14:12],
     1'b0,
-    road_color[10] | cfg.no_road,
+    no_road,
     obj_behind,
-    obj_color[3:0] == 4'd0 | ~cfg.obj_mso
+    ~obj_opaque
 };
 
 always_ff @(posedge clk) begin
@@ -1317,11 +1403,11 @@ always_ff @(posedge clk) begin
     prio_q <= prio_prom[prio_addr];
 end
 
-wire show_obj = prio_q[1:0] == 2'd2;
-wire show_road = prio_q[1:0] == 2'd1;
+wire show_obj = cfg.obj_var ? prio_q[0] : prio_q[1:0] == 2'd2;
+wire show_road = cfg.obj_var ? ~prio_q[0] & ~show_text & ~no_road : prio_q[1:0] == 2'd1;
 
 wire [1:0] road_bank = cfg.road_bank_ctrl ? cpu_ctrl[7:6] : cfg.road_bank;
-wire       road_bit2 = cfg.road_alt_colors ? road_color[1:0] == 2'd0 : prio_q[2];
+wire       road_bit2 = cfg.road_alt_colors ? road_color[1:0] == 2'd0 : prio_q[2] | cfg.obj_var;
 
 wire [11:0] tilemap_color = cfg.tilemap_480scp ? scp_dot_color[11:0] : scn0_dot_color[11:0];
 wire [11:0] dot_color = show_obj ? obj_color :
@@ -1392,9 +1478,17 @@ m68k_ram #(.WIDTHAD(12)) color_ram(
 );
 
 wire dar_hblank_n, dar_vblank_n;
-reg  pcr_hblank, pcr_vblank;
 
-always_ff @(posedge clk) if (ce_pixel) { pcr_hblank, pcr_vblank } <= { global_hblank, global_vblank };
+// No board with a TC0110PCR was measured. With this delay the screen has the same columns of the sprites, the road and
+// the tilemaps as on S.C.I. MAME starts 2 columns of the tilemaps further left
+reg  [2:0] pcr_hblank_delay;
+reg  pcr_vblank;
+wire pcr_hblank = pcr_hblank_delay[2];
+
+always_ff @(posedge clk) if (ce_pixel) begin
+    pcr_hblank_delay <= { pcr_hblank_delay[1:0], global_hblank };
+    pcr_vblank <= global_vblank;
+end
 
 wire picture_hblank = cfg.palette_110pcr ? pcr_hblank : ~dar_hblank_n;
 wire picture_vblank = cfg.palette_110pcr ? pcr_vblank : ~dar_vblank_n;
@@ -1792,7 +1886,7 @@ audio_mix audio_mix(
     .psg(psg_snd),
 
     .use_volume(cfg.sub.volume != NOT_THERE | cfg.volume_z80),
-    .volume_low_gain(cfg.volume_z80),
+    .volume_gain(cfg.volume_gain),
     .volume,
 
     .output_left(audio_out_left),

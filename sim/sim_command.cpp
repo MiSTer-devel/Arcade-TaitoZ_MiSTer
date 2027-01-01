@@ -409,7 +409,7 @@ void CommandQueue::print_usage(const char *program_name)
     printf("  --trace-start <file>   Start FST trace to file\n");
     printf("  --trace-stop           Stop FST trace\n");
     printf("  --script <file>        Execute commands from script file\n");
-    printf("  --load-game <name>     Load game by name (e.g. sci, sciu, sci_test)\n");
+    printf("  --load-game <name>     Load game by name (e.g. sci, sciu, sci_test, chasehq)\n");
     printf("  --load-mra <file>      Load game from MRA file\n");
     printf("  --reset <cycles>       Reset for specified number of cycles\n");
     printf("  --dipswitch-a <hex>    Set dipswitch A value (hex, e.g. ff)\n");

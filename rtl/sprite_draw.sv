@@ -15,6 +15,15 @@ import system_consts::*;
 //   OBJ_ZOOM_DDR_BASE   0000: vertical zoom ROM (C09-16), 10000: and 10400: horizontal zoom PROMs (C09-17, C09-18)
 //   OBJ_FB_DDR_BASE     two frame buffers of 512 x 256 pixels. 16 bits for a pixel: 15 is the priority,
 //                       11-4 the color, 3-0 the pen, and pen 0 is no sprite
+//
+// With big = 1 the sprites are those of Chase H.Q., which has a TC0020VAR and TTL chips. They are 32, 64 or 128
+// pixels wide and 128 lines high, from chunks of 16 x 16 pixels. That was measured on a board too. Its horizontal zoom ROM
+// leaves out the same pixels of a slice as the TC0380BSH. There is
+//
+//   OBJ_DATA_DDR_BASE   a second bank of 2MB, for the sprites that are 32 or 64 wide
+//   OBJ_MAP_DDR_BASE    00000: 8 x 8 chunks for each sprite of 128 pixels, 40000: 4 x 8 for 64, 60000: 2 x 8 for 32
+//   OBJ_ZOOM_DDR_BASE   0000: vertical zoom ROM (B52-50), 10000: horizontal zoom ROM (B52-49). That one has a bit for
+//                       each pixel of the 16 slices, 0 if it is drawn
 
 module sprite_draw #(parameter SS_IDX=-1) (
     input             clk,
@@ -24,13 +33,15 @@ module sprite_draw #(parameter SS_IDX=-1) (
     // From the TC0370MSO
     input             sprite_valid,
     input      [63:0] sprite_data,
-    input       [6:0] sprite_lines,
+    input       [7:0] sprite_lines,
 
     input             draw_buffer,  // The buffer that is drawn, the other one is shown
     input             clear,        // Clear the lines after they were read, because it is the last time
+    input             read_late,    // Read the next line at the end of this one, because the buffers change in it
 
     input       [4:0] y_offset,     // How much higher than its Y a sprite is on the screen
     input             rom_4m,       // The graphics are 4MB, not 2MB
+    input             big,          // The sprites of Chase H.Q.
 
     output            idle,         // All of the sprites are drawn
 
@@ -57,8 +68,8 @@ wire cleared;       // The frame buffers were cleared after the reset
 //
 // A list has 512 sprites, so it is only full if the drawing is a list behind
 
-reg  [71:0] fifo[512];
-reg  [71:0] fifo_q;
+reg  [72:0] fifo[512];
+reg  [72:0] fifo_q;
 reg   [9:0] fifo_wr, fifo_rd;
 wire        fifo_empty = fifo_wr == fifo_rd;
 wire        fifo_full = fifo_wr[8:0] == fifo_rd[8:0] && fifo_wr[9] != fifo_rd[9];
@@ -98,7 +109,7 @@ state_t state, next_state;
 // The sprite
 wire [63:0] sp = fifo_q[63:0];
 reg         buffer;
-reg   [6:0] lines_left;
+reg   [7:0] lines_left;
 reg   [8:0] x, y;
 reg   [6:0] zoom_x, zoom_y;
 reg   [7:0] sprite_color;
@@ -109,33 +120,48 @@ reg  [12:0] tile;
 // What was read for it. The zoom is kept, often the next sprite has the same one
 typedef enum bit [2:0] { DEST_COUNT, DEST_SKIP, DEST_ZOOM_V, DEST_MAP, DEST_GFX } dest_t;
 dest_t      dest;
-reg   [3:0] slice_count[8], slice_skip[8];  // For a slice of 8 pixels: how much X moves, and 8 - the pixels drawn
-reg  [63:0] zoom_v[8];
-reg  [63:0] map[8];
-reg  [63:0] gfx[32];                        // 4 chunks beside each other
+reg   [3:0] slice_count[16], slice_skip[16];  // For a slice of 8 pixels: how much X moves, and 8 - the pixels drawn
+reg  [63:0] zoom_v[16];
+reg  [63:0] map[16];
+reg  [63:0] gfx[64];                        // 8 lines of 4 or 8 chunks beside each other
 reg   [7:0] cached_zoom_x, cached_zoom_y;   // The top bit is 1 if there is nothing
 reg         cached_flip_y;
 reg         gfx_valid;
-reg   [2:0] gfx_row;
-reg   [1:0] gfx_col;
+reg   [3:0] gfx_row;
+reg   [2:0] gfx_col;
 reg   [3:0] beat;
 
-// A line of it. Position 63 is the last line of the sprite, which is always at the same Y
-reg   [5:0] position;
-wire  [7:0] source = zoom_v[position[5:3]][position[2:0] * 8 +: 8];
-wire  [8:0] screen_line = y - { 4'd0, y_offset } + { 3'd0, position };
-wire        no_line = source == 8'hff || screen_line >= 9'd240;
-wire        half_size = zoom_x[6];          // 32 pixels wide: 4 slices, not 8
+// A line of it. Position 63, or 127, is the last line of the sprite, which is always at the same Y
+reg   [6:0] position;
+wire  [7:0] source = zoom_v[position[6:3]][position[2:0] * 8 +: 8];
+wire  [8:0] screen_line = y - { 4'd0, y_offset } + { 2'd0, position };
+wire        no_line = (source == 8'hff && ~big) || screen_line >= 9'd240;   // In B52-50 ff is line 127 with a mark
+wire        half_size = zoom_x[6] & ~big;   // 32 pixels wide: 4 slices, not 8
 
-reg   [2:0] slice;
-reg   [6:0] offset;                         // Pixels from the X of the word that the sprite starts in
-wire  [1:0] chunk_col = gfx_col ^ {2{flip_x}};
-wire [15:0] chunk = map[source[5:3]][chunk_col * 16 +: 16];
-wire [15:0] chunk_masked = { chunk[15] & rom_4m, chunk[14:0] };
+// The last slice of a line, 8 pixels each
+wire  [3:0] last_slice = big ? (zoom_x[6] ? 4'd15 : zoom_x[5] ? 4'd7 : 4'd3) : (half_size ? 4'd3 : 4'd7);
+wire  [3:0] flip_slice = {4{flip_x}} & (big ? last_slice : 4'd7);
+
+reg   [3:0] slice;
+reg   [7:0] offset;                         // Pixels from the X of the word that the sprite starts in
+wire  [2:0] chunk_col = gfx_col ^ flip_slice[3:1];
+
+logic [5:0] map_index;
+always_comb begin
+    if (~big) map_index = { 1'b0, source[5:3], chunk_col[1:0] };
+    else if (zoom_x[6]) map_index = { source[6:4], chunk_col };
+    else if (zoom_x[5]) map_index = { 1'b0, source[6:4], chunk_col[1:0] };
+    else map_index = { 2'b00, source[6:4], chunk_col[0] };
+end
+
+wire [15:0] chunk = map[map_index[5:2]][map_index[1:0] * 16 +: 16];
+
+// The 8 lines of it that are needed
+wire [15:0] chunk_lines = big ? { ~zoom_x[6], chunk[13:0], source[3] } : { chunk[15] & rom_4m, chunk[14:0] };
 
 // The 8 pixels of a slice, from left to right on the screen
-wire  [2:0] slice_flipped = slice ^ {3{flip_x}};
-wire [63:0] gfx_q = gfx[{ slice_flipped[2:1], source[2:0] }];
+wire  [3:0] slice_flipped = slice ^ flip_slice;
+wire [63:0] gfx_q = gfx[{ slice_flipped[3:1], source[2:0] }];
 
 logic [3:0] pixels[8];
 always_comb begin
@@ -146,9 +172,16 @@ always_comb begin
     end
 end
 
-// The zoom PROMs have the number of pixels for each slice, and which ones these are is fixed. For 64 x 64
-// the slices are 4 further in the PROMs
-wire  [2:0] slice_prom = { slice[2] ^ ~half_size, slice[1:0] };
+wire  [3:0] source_row = { source[6] & big, source[5:3] };
+
+function automatic bit [3:0] ones(input [7:0] data);
+    ones = 4'd0;
+    for (int i = 0; i < 8; i = i + 1) ones = ones + { 3'd0, data[i] };
+endfunction
+
+// The zoom PROMs have the number of pixels for each slice, and which ones these are is fixed. The slices are 4 further
+// in the PROMs, and start again after the last one of the size
+wire  [3:0] slice_prom = { slice[3:2] + 2'd1, slice[1:0] } & last_slice;
 wire  [3:0] draw_count = 4'd8 - slice_skip[slice_prom];
 
 logic [3:0] drawn[8];
@@ -169,66 +202,66 @@ end
 
 // The line buffer, 8 pixels in a word. A slice goes to one or two words
 reg   [3:0] slice_pixels[8];
-reg   [6:0] slice_offset;
+reg   [7:0] slice_offset;
 reg         slice_valid;
 
-reg   [3:0] line_pen[8][16];
-reg   [7:0] line_used[16];
+reg   [3:0] line_pen[8][32];
+reg   [7:0] line_used[32];
 
 always_ff @(posedge clk) begin
     if (slice_valid) begin
         for (int i = 0; i < 8; i = i + 1) begin
-            bit [6:0] at;
+            bit [7:0] at;
             bit [2:0] n;
             // Pixel n of the slice is the one that is at i in its word
             n = 3'(i) - slice_offset[2:0];
-            at = slice_offset + { 4'd0, n };
+            at = slice_offset + { 5'd0, n };
             if (slice_pixels[n] != 4'd0) begin
-                line_pen[i][at[6:3]] <= slice_pixels[n];
-                line_used[at[6:3]][i] <= 1;
+                line_pen[i][at[7:3]] <= slice_pixels[n];
+                line_used[at[7:3]][i] <= 1;
             end
         end
     end
     if (state == ST_LINE) begin
-        for (int i = 0; i < 16; i = i + 1) line_used[i] <= 8'd0;
+        for (int i = 0; i < 32; i = i + 1) line_used[i] <= 8'd0;
     end
 end
 
 // The words that are on the screen and have a pixel. They are always one after the other, because the
 // other part of the frame buffer is larger than a sprite
-logic [3:0] first_word, last_word;
+logic [4:0] first_word, last_word;
 logic       any_word;
 always_comb begin
-    first_word = 4'd0;
-    last_word = 4'd0;
+    first_word = 5'd0;
+    last_word = 5'd0;
     any_word = 0;
-    for (int i = 0; i < 9; i = i + 1) begin
+    for (int i = 0; i < 17; i = i + 1) begin
         bit [5:0] column;
         column = x[8:3] + 6'(i);
         if (|line_used[i] && column < 6'd40) begin
-            if (~any_word) first_word = 4'(i);
-            last_word = 4'(i);
+            if (~any_word) first_word = 5'(i);
+            last_word = 5'(i);
             any_word = 1;
         end
     end
 end
 
-reg   [4:0] write_half;     // Half of a word of 8 pixels, one word of the DDR
-reg   [4:0] write_last;
+reg   [5:0] write_half;     // Half of a word of 8 pixels, one word of the DDR
+reg   [5:0] write_last;
 
 // What the next write is
-wire  [4:0] write_next = state == ST_WRITE ? { first_word, 1'b0 } : write_half + 5'd1;
+wire  [5:0] write_next = state == ST_WRITE ? { first_word, 1'b0 } : write_half + 6'd1;
 
 logic [63:0] write_data;
 logic  [7:0] write_enable;
 always_comb begin
     for (int i = 0; i < 4; i = i + 1) begin
-        write_data[i * 16 +: 16] = { priority_bit, 3'd0, sprite_color, line_pen[{ write_next[0], 2'(i) }][write_next[4:1]] };
-        write_enable[i * 2 +: 2] = {2{line_used[write_next[4:1]][{ write_next[0], 2'(i) }]}};
+        write_data[i * 16 +: 16] = { priority_bit, 3'd0, sprite_color, line_pen[{ write_next[0], 2'(i) }][write_next[5:1]] };
+        write_enable[i * 2 +: 2] = {2{line_used[write_next[5:1]][{ write_next[0], 2'(i) }]}};
     end
 end
 
-wire  [5:0] first_column = x[8:3] + { 2'd0, first_word };
+wire  [5:0] first_column = x[8:3] + { 1'b0, first_word };
 
 assign idle = state == ST_IDLE & fifo_empty & cleared;
 
@@ -249,7 +282,7 @@ always_ff @(posedge clk) begin
         ST_POP: begin
             // fifo_q is right from here on
             fifo_rd <= fifo_rd + 10'd1;
-            { buffer, lines_left } <= fifo_q[71:64];
+            { buffer, lines_left } <= fifo_q[72:64];
             y            <= sp[8:0];
             zoom_y       <= sp[15:9];
             zoom_x       <= sp[22:16];
@@ -259,7 +292,7 @@ always_ff @(posedge clk) begin
             flip_x       <= sp[46];
             flip_y       <= sp[47];
             tile         <= sp[60:48];
-            position     <= 6'd63;
+            position     <= big ? 7'd127 : 7'd63;
             gfx_valid    <= 0;
             state <= ST_CHECK;
         end
@@ -267,16 +300,16 @@ always_ff @(posedge clk) begin
         ST_CHECK: begin
             // Nothing of it is on the screen if it starts right of it and does not reach column 512, which is
             // column 0, or if all of its lines are below it. screen_line is the last one here
-            if ((x >= 9'd320 && x < 9'd449) || (screen_line >= 9'd240 && screen_line >= 9'd239 + { 2'd0, lines_left })) begin
+            if ((x >= 9'd320 && x < (big ? 9'd385 : 9'd449)) || (screen_line >= 9'd240 && screen_line >= 9'd239 + { 1'b0, lines_left })) begin
                 state <= ST_IDLE;
             end else if (cached_zoom_x == { 1'b0, zoom_x }) begin
                 state <= ST_ZOOM_V;
             end else begin
                 cached_zoom_x <= { 1'b0, zoom_x };
-                ddr_draw.addr <= OBJ_ZOOM_DDR_BASE + { 16'd1, 6'd0, zoom_x, 3'd0 };
-                ddr_draw.burstcnt <= 8'd1;
+                ddr_draw.addr <= OBJ_ZOOM_DDR_BASE + (big ? { 16'd1, 5'd0, zoom_x, 4'd0 } : { 16'd1, 6'd0, zoom_x, 3'd0 });
+                ddr_draw.burstcnt <= big ? 8'd2 : 8'd1;
                 dest <= DEST_COUNT;
-                next_state <= ST_ZOOM2;
+                next_state <= big ? ST_ZOOM_V : ST_ZOOM2;
                 state <= ST_READ;
             end
         end
@@ -292,8 +325,8 @@ always_ff @(posedge clk) begin
         ST_ZOOM_V: begin
             cached_zoom_y <= { 1'b0, zoom_y };
             cached_flip_y <= flip_y;
-            ddr_draw.addr <= OBJ_ZOOM_DDR_BASE + { 18'd0, flip_y, zoom_y, 6'd0 };
-            ddr_draw.burstcnt <= 8'd8;
+            ddr_draw.addr <= OBJ_ZOOM_DDR_BASE + (big ? { 17'd0, flip_y, zoom_y, 7'd0 } : { 18'd0, flip_y, zoom_y, 6'd0 });
+            ddr_draw.burstcnt <= big ? 8'd16 : 8'd8;
             dest <= DEST_ZOOM_V;
             next_state <= ST_MAP;
             state <= cached_zoom_y == { 1'b0, zoom_y } && cached_flip_y == flip_y ? ST_MAP : ST_READ;
@@ -302,6 +335,17 @@ always_ff @(posedge clk) begin
         ST_MAP: begin
             ddr_draw.addr <= OBJ_MAP_DDR_BASE + { 13'd0, tile, 6'd0 };
             ddr_draw.burstcnt <= 8'd8;
+            if (big) begin
+                if (zoom_x[6]) begin
+                    ddr_draw.addr <= OBJ_MAP_DDR_BASE + { 14'd0, tile[10:0], 7'd0 };
+                    ddr_draw.burstcnt <= 8'd16;
+                end else if (zoom_x[5]) begin
+                    ddr_draw.addr <= OBJ_MAP_DDR_BASE + 32'h4_0000 + { 15'd0, tile[10:0], 6'd0 };
+                end else begin
+                    ddr_draw.addr <= OBJ_MAP_DDR_BASE + 32'h6_0000 + { 16'd0, tile[10:0], 5'd0 };
+                    ddr_draw.burstcnt <= 8'd4;
+                end
+            end
             dest <= DEST_MAP;
             next_state <= ST_LINE;
             state <= ST_READ;
@@ -319,39 +363,44 @@ always_ff @(posedge clk) begin
             if (ddr_draw.rdata_ready) begin
                 beat <= beat + 4'd1;
                 case (dest)
-                    DEST_COUNT:  for (int i = 0; i < 8; i = i + 1) slice_count[i] <= ddr_draw.rdata[i * 8 +: 4];
+                    DEST_COUNT: for (int i = 0; i < 8; i = i + 1) begin
+                        if (big) begin
+                            slice_count[{ beat[0], 3'(i) }] <= 4'd8 - ones(ddr_draw.rdata[i * 8 +: 8]);
+                            slice_skip[{ beat[0], 3'(i) }] <= ones(ddr_draw.rdata[i * 8 +: 8]);
+                        end else slice_count[i] <= ddr_draw.rdata[i * 8 +: 4];
+                    end
                     DEST_SKIP:   for (int i = 0; i < 8; i = i + 1) slice_skip[i] <= ddr_draw.rdata[i * 8 +: 4];
-                    DEST_ZOOM_V: zoom_v[beat[2:0]] <= ddr_draw.rdata;
-                    DEST_MAP:    map[beat[2:0]] <= ddr_draw.rdata;
+                    DEST_ZOOM_V: zoom_v[beat] <= ddr_draw.rdata;
+                    DEST_MAP:    map[beat] <= ddr_draw.rdata;
                     default:     gfx[{ chunk_col, beat[2:0] }] <= ddr_draw.rdata;
                 endcase
                 if (beat + 4'd1 == ddr_draw.burstcnt[3:0]) begin
                     ddr_draw.acquire <= 0;
-                    if (dest == DEST_GFX) gfx_col <= gfx_col + 2'd1;
+                    if (dest == DEST_GFX) gfx_col <= gfx_col + 3'd1;
                     state <= next_state;
                 end
             end
         end
 
         ST_LINE: begin
-            slice <= 3'd0;
-            offset <= { 4'd0, x[2:0] };
-            gfx_col <= 2'd0;
-            if (lines_left == 7'd0) state <= ST_IDLE;
+            slice <= 4'd0;
+            offset <= { 5'd0, x[2:0] };
+            gfx_col <= 3'd0;
+            if (lines_left == 8'd0) state <= ST_IDLE;
             else if (no_line) state <= ST_NEXT_LINE;
-            else if (gfx_valid && gfx_row == source[5:3]) state <= ST_SLICES;
+            else if (gfx_valid && gfx_row == source_row) state <= ST_SLICES;
             else begin
                 gfx_valid <= 1;
-                gfx_row <= source[5:3];
+                gfx_row <= source_row;
                 state <= ST_GFX;
             end
         end
 
         ST_GFX: begin
-            ddr_draw.addr <= OBJ_DATA_DDR_BASE + { 10'd0, chunk_masked, 6'd0 };
+            ddr_draw.addr <= OBJ_DATA_DDR_BASE + { 10'd0, chunk_lines, 6'd0 };
             ddr_draw.burstcnt <= 8'd8;
             dest <= DEST_GFX;
-            next_state <= gfx_col == (half_size ? 2'd1 : 2'd3) ? ST_SLICES : ST_GFX;
+            next_state <= gfx_col == last_slice[3:1] ? ST_SLICES : ST_GFX;
             state <= ST_READ;
         end
 
@@ -359,9 +408,9 @@ always_ff @(posedge clk) begin
             slice_valid <= 1;
             slice_offset <= offset;
             slice_pixels <= drawn;
-            offset <= offset + { 3'd0, slice_count[slice_prom] };
-            slice <= slice + 3'd1;
-            if (slice == (half_size ? 3'd3 : 3'd7)) state <= ST_SLICES_END;
+            offset <= offset + { 4'd0, slice_count[slice_prom] };
+            slice <= slice + 4'd1;
+            if (slice == last_slice) state <= ST_SLICES_END;
         end
 
         // The last slice gets to the line buffer
@@ -375,7 +424,7 @@ always_ff @(posedge clk) begin
                 ddr_draw.acquire <= 1;
                 ddr_draw.write <= 1;
                 ddr_draw.addr <= OBJ_FB_DDR_BASE + { 13'd0, buffer, screen_line[7:0], first_column, 4'd0 };
-                ddr_draw.burstcnt <= { 3'd0, last_word - first_word + 4'd1, 1'b0 };
+                ddr_draw.burstcnt <= { 2'd0, last_word - first_word + 5'd1, 1'b0 };
                 ddr_draw.wdata <= write_data;
                 ddr_draw.byteenable <= write_enable;
                 state <= ST_WRITE_DATA;
@@ -394,8 +443,8 @@ always_ff @(posedge clk) begin
         end
 
         ST_NEXT_LINE: begin
-            position <= position - 6'd1;
-            lines_left <= lines_left - 7'd1;
+            position <= position - 7'd1;
+            lines_left <= lines_left - 8'd1;
             state <= ST_LINE;
         end
 
@@ -435,6 +484,8 @@ localparam bit [7:0] WORDS = 8'd80;     // 320 pixels
 
 reg   [8:0] clear_line;     // The buffer and the line. For SHOW_CLEAR_ALL
 reg         clear_all;
+reg         line_waits;
+reg   [7:0] waiting_line;
 reg   [7:0] show_line;
 reg   [7:0] show_word;
 reg         line_write;
@@ -486,8 +537,9 @@ always_ff @(posedge clk) begin
         end
 
         SHOW_IDLE: begin
-            if (ce_pixel && hcnt == 9'd0 && next_line < 9'd240) begin
-                show_line <= next_line[7:0];
+            if (line_waits) begin
+                line_waits <= 0;
+                show_line <= waiting_line;
                 show_state <= SHOW_READ;
             end
         end
@@ -536,11 +588,17 @@ always_ff @(posedge clk) begin
         default: show_state <= SHOW_IDLE;
     endcase
 
+    if (ce_pixel && hcnt == (read_late ? 9'd370 : 9'd0) && next_line < 9'd240) begin
+        line_waits <= 1;
+        waiting_line <= next_line[7:0];
+    end
+
     show_reset <= (reset | show_reset) & show_access;
     if ((reset | show_reset) & ~show_access) begin
         show_state <= SHOW_CLEAR_ALL;
         clear_all <= 1;
         clear_line <= 9'd0;
+        line_waits <= 0;
         ddr_show.acquire <= 0;
         ddr_show.read <= 0;
         ddr_show.write <= 0;

@@ -1,6 +1,7 @@
 #ifndef SIM_COMMAND_H
 #define SIM_COMMAND_H
 
+#include <stdint.h>
 #include <string>
 #include <queue>
 #include <vector>

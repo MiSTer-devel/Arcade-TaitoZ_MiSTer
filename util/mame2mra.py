@@ -359,6 +359,20 @@ class MRAGenerator:
         abbreviations = self.config.get("abbreviations", {})
         return abbreviations.get(text, text)
     
+    def _get_dip_default(self, dipswitch):
+        """Get the name of the default value from the TOML config, None for the default of MAME.
+        Child machines use the parent's.
+        """
+        dip_defaults = self.config.get("dip_defaults", {})
+        for name in (self.machine.name, self.machine.romof):
+            default_name = dip_defaults.get(name, {}).get(dipswitch.name)
+            if default_name is None:
+                continue
+            if default_name in [value.name for value in dipswitch.values]:
+                return default_name
+            print(f"Warning: Dipswitch '{dipswitch.name}' has no value '{default_name}'")
+        return None
+
     def _get_pretty_name(self, machine_name):
         """Get pretty name for a machine from TOML config.
         For child machines, looks up the parent's pretty name.
@@ -455,8 +469,9 @@ class MRAGenerator:
                         continue
                     
                     # Find the default value for this dipswitch
+                    default_name = self._get_dip_default(dipswitch)
                     for value in dipswitch.values:
-                        if value.default:
+                        if value.name == default_name if default_name else value.default:
                             value_int = int(value.value)
                             # Apply shift for DSWB
                             if dipswitch.tag == "DSWB":

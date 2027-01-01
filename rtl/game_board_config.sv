@@ -59,7 +59,7 @@ always_comb begin
     end
 
     GAME_CHASEHQ: begin
-        // TC0040IOC, TC0110PCR. e00000 is the motor board
+        // TC0040IOC, TC0110PCR, TC0020VAR. e00000 is the motor board. The addresses are from the PALs B52-118 to B52-121
         c.main.rom       = {12'h000, 12'hf80}; // 000000-07ffff
         c.main.work      = {12'h100, 12'hff8}; // 100000-107fff
         c.main.shared    = {12'h108, 12'hff8}; // 108000-10ffff
@@ -68,8 +68,9 @@ always_comb begin
         c.main.sound     = {12'h820, 12'hfe0}; // 820000-83ffff
         c.main.color     = {12'ha00, 12'hfc0}; // a00000-a3ffff
         c.main.screen    = {12'hc00, 12'hfc0}; // c00000-c3ffff
-        c.main.obj       = {12'hd00, 12'hff8}; // d00000-d07fff
-        c.main.open      = 16'h4111;
+        c.main.obj       = {12'hd00, 12'hfc0}; // d00000-d3ffff
+        // On the board e00000 has no DTACK without the motor board. Here it has one, so that the setting for it does not hang
+        c.main.open      = 16'h4f31;
 
         c.sub.rom        = {12'h000, 12'hfc0}; // 000000-03ffff
         c.sub.work       = {12'h100, 12'hff8}; // 100000-107fff
@@ -80,7 +81,16 @@ always_comb begin
         c.sub_rom_128k = 1'd1;
         c.io_port = 1'd1;
         c.io_coin_high = 1'd1;
+        c.io_pedals = 1'd1;
+        c.motor_board = 1'd1;
         c.palette_110pcr = 1'd1;
+        c.volume_z80 = 1'd1;
+        c.volume_gain = 2'd2;
+
+        c.obj_var = 1'd1;
+        c.obj_60hz = 1'd1;
+        c.obj_late = 1'd1;
+        c.obj_y = 5'd9;
     end
 
     GAME_ENFORCE: begin
@@ -144,6 +154,7 @@ always_comb begin
         c.obj_mso = 1'd1;
         c.obj_60hz = 1'd1;
         c.obj_y = 5'd7;
+        c.vibration = 8'h04;
     end
 
     GAME_SCI: begin
@@ -171,6 +182,7 @@ always_comb begin
 
         c.obj_mso = 1'd1;
         c.obj_y = 5'd9;
+        c.vibration = 8'h80;
     end
 
     GAME_NIGHTSTR: begin
@@ -273,11 +285,13 @@ always_comb begin
         c.io_gear_in0 = 1'd1;
         c.tilemap_480scp = 1'd1;
         c.volume_z80 = 1'd1;
+        c.volume_gain = 2'd1;
         c.color_wait_blank = 1'd1;
 
         c.obj_mso = 1'd1;
         c.obj_rom_4m = 1'd1;
         c.obj_y = 5'd9;
+        c.vibration = 8'h04;
     end
 
     GAME_RACINGB: begin
@@ -308,6 +322,7 @@ always_comb begin
         c.io_gear_in0 = 1'd1;
         c.tilemap_480scp = 1'd1;
         c.volume_z80 = 1'd1;
+        c.volume_gain = 2'd1;
         c.color_wait_blank = 1'd1;
 
         c.obj_mso = 1'd1;

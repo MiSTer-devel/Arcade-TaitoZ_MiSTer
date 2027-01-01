@@ -8,6 +8,7 @@ enum game_t : uint8_t
     GAME_SCI = 0,
     GAME_SCIU,
     GAME_SCI_TEST,
+    GAME_CHASEHQ,
 
     N_GAMES,
 
@@ -38,6 +39,7 @@ static const uint32_t ADPCMB_ROM_SDR_BASE = 0x00d00000;
 static const uint32_t ROAD_ROM_SDR_BASE = 0x01000000;
 static const uint32_t SUB_ROM_SDR_BASE = 0x01400000;
 static const uint32_t OBJ_DATA_DDR_BASE = 0x38100000;
+static const uint32_t OBJ1_DATA_DDR_BASE = 0x38300000;
 static const uint32_t OBJ_MAP_DDR_BASE = 0x38500000;
 static const uint32_t OBJ_ZOOM_DDR_BASE = 0x38580000;
 

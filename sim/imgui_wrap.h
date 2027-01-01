@@ -3,6 +3,7 @@
 
 #define IMGUI_DEFINE_MATH_OPERATORS
 
+#include <stdint.h>
 #include "imgui.h"
 #include "imgui_internal.h"
 

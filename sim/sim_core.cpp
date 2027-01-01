@@ -100,6 +100,17 @@ void SimCore::Tick(int count)
             fwrite(samples, sizeof(samples), 1, audio_file);
         }
 
+        // SIM_RUMBLE=<file> gets the strength of the large and small motor whenever it changes, with the time in ms
+        static const char *rumble_name = getenv("SIM_RUMBLE");
+        static FILE *rumble_file = rumble_name ? fopen(rumble_name, "w") : nullptr;
+        static uint16_t rumble = 0;
+        if (rumble_file && rumble != mTop->rumble)
+        {
+            rumble = mTop->rumble;
+            fprintf(rumble_file, "%llu %02x %02x\n", (unsigned long long)(mTotalTicks / 53372), rumble >> 8, rumble & 0xff);
+            fflush(rumble_file);
+        }
+
         if (mSimulationWpSet && mTop->rootp->TAITOZ_SIGNAL(cpu_word_addr) == mSimulationWpAddr)
         {
             mSimulationRun = false;

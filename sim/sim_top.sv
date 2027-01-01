@@ -26,6 +26,9 @@ module sim_top(
     input       [7:0] analog_p2,
     input       [7:0] stick_x,
     input       [7:0] stick_y,
+    input       [7:0] pedal_gas,
+    input       [7:0] pedal_brake,
+    output     [15:0] rumble,
 
     input       [7:0] dswa,
     input       [7:0] dswb,
@@ -199,6 +202,10 @@ TaitoZ taitoz_inst(
     .analog_p2(analog_p2),
     .stick_x(stick_x),
     .stick_y(stick_y),
+    .pedal_gas(joystick_p1[4] ? 8'hff : pedal_gas),
+    .pedal_brake(joystick_p1[5] ? 8'hff : pedal_brake),
+    .rumble_large(rumble[15:8]),
+    .rumble_small(rumble[7:0]),
     
     .dswa(dswa),
     .dswb(dswb),

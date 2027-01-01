@@ -65,12 +65,15 @@ package system_consts;
     parameter region_t REGION_ROAD          = '{ base_addr:ROAD_ROM_SDR_BASE,      storage:STORAGE_SDR,   encoding:ENCODING_NORMAL };
     parameter region_t REGION_SUB_ROM       = '{ base_addr:SUB_ROM_SDR_BASE,       storage:STORAGE_SDR,   encoding:ENCODING_NORMAL };
 
+    // The second bank of the boards with a TC0020VAR
+    parameter region_t REGION_OBJ1          = '{ base_addr:OBJ_DATA_DDR_BASE + 32'h20_0000, storage:STORAGE_DDR, encoding:ENCODING_NORMAL };
+
     parameter region_t REGION_OBJ_MAP       = '{ base_addr:OBJ_MAP_DDR_BASE,       storage:STORAGE_DDR,   encoding:ENCODING_NORMAL };
     parameter region_t REGION_OBJ_ZOOM      = '{ base_addr:OBJ_ZOOM_DDR_BASE,      storage:STORAGE_DDR,   encoding:ENCODING_NORMAL };
     parameter region_t REGION_PRIO_PROM     = '{ base_addr:PRIO_PROM_BLOCK_BASE,   storage:STORAGE_BLOCK, encoding:ENCODING_NORMAL };
 
     // The region numbers in an MRA, see util/mame2mra.toml
-    parameter region_t LOAD_REGIONS[11] = '{
+    parameter region_t LOAD_REGIONS[12] = '{
         REGION_CPU_ROM,
         REGION_SCN0,
         REGION_OBJ0,
@@ -81,7 +84,8 @@ package system_consts;
         REGION_SUB_ROM,
         REGION_OBJ_MAP,
         REGION_OBJ_ZOOM,
-        REGION_PRIO_PROM
+        REGION_PRIO_PROM,
+        REGION_OBJ1
     };
 
     // The first byte of an MRA, see util/mame2mra.toml. What is different between them is in
@@ -155,6 +159,9 @@ package system_consts;
         bit        sub_dtack_fast;      // 1 wait state for the sub CPU in shared RAM, not 2
         bit        io_shooter;          // The switches of Battle Shark, not those of S.C.I.
         bit        io_gear_in0;         // The gear shift is on the first switch port, and a reverse gear
+        bit        io_pedals;           // DIP switch A:2 selects analog pedals, with 3 bits each
+        bit        motor_board;         // e00000 is the RAM of the motor board
+        bit  [7:0] vibration;           // Bit of the control register that has the motor in the wheel or grip
 
         // Video
         bit        palette_110pcr;      // TC0110PCR, not palette RAM with a TC0260DAR
@@ -169,13 +176,16 @@ package system_consts;
 
         // Sound
         bit        volume_z80;          // The Z80 has a TC0060DCA for the volume of the YM2610
+        bit  [1:0] volume_gain;         // How loud the YM2610 is at a volume, see audio_mix.sv
 
         // Palette
         bit        color_wait_blank;    // The CPU only gets to the palette in blanking, ACCMODE of the TC0260DAR is low
 
         // Sprites
-        bit        obj_mso;             // TC0370MSO and its chips, the only ones that are implemented
+        bit        obj_mso;             // TC0370MSO and its chips
+        bit        obj_var;             // TC0020VAR of Chase H.Q.: 256 sprites of up to 128 x 128 pixels
         bit        obj_60hz;            // A list is drawn in one frame, not in two
+        bit        obj_late;            // The frame buffers change in line 7 of the picture, not with the interrupt
         bit        obj_rom_4m;          // 4MB of graphics, not 2MB
         bit  [4:0] obj_y;               // How much higher than its Y a sprite is on the screen
     } hw_cfg_t;

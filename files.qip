@@ -41,6 +41,8 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/screen_mirror.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/adc0809.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/stick_position.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/dpad_steering.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/pedal.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/rumble.sv
 
 if (1) {
     set_global_assignment -name VERILOG_MACRO "USE_AUTO_SS=1"

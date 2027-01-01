@@ -1,6 +1,7 @@
 #if !defined(SIM_MEMORY_H)
 #define SIM_MEMORY_H 1
 
+#include <string.h>
 #include <stdint.h>
 #include <algorithm>
 
